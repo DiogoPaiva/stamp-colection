@@ -1,0 +1,46 @@
+# Modelo de configuração para adaptadores de fonte.
+# Copie para sources.toml e preencha os seletores depois de rever os termos,
+# robots.txt e sinais de utilização publicados pela fonte.
+
+[[sources]]
+code = "fonte-exemplo"
+title = "Identificação da fonte"
+organisation = "Instituição ou editor"
+start_urls = ["https://example.org/catalogue"]
+allowed_domains = ["example.org"]
+request_delay_seconds = 2.0
+max_pages = 20
+max_records = 500
+respect_robots_txt = true
+content_signal_use = "reference" # reference, full ou no
+
+[sources.selectors]
+record = ".catalogue-record"
+record_link = "a.record-link"
+next_page = "a[rel=next]"
+image = "img.stamp-image"
+
+[sources.selectors.fields]
+title = "h2"
+issue_year = ".issue-year"
+issue_date = ".issue-date"
+territory = ".territory"
+postal_administration = ".postal-administration"
+purpose = ".purpose"
+description = ".description"
+denomination = ".denomination"
+currency = ".currency"
+colour = ".colour"
+printing_process = ".printing-process"
+perforation = ".perforation"
+designer = ".designer"
+engraver = ".engraver"
+printer = ".printer"
+catalogue_number = ".catalogue-number"
+
+[sources.images]
+download_allowed = false
+rights_status = "unknown" # permission_granted, licensed, public_domain ou unknown
+licence_name = ""
+licence_url = ""
+attribution = ""

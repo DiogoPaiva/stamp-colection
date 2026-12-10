@@ -1,0 +1,68 @@
+<?php
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/src/Database.php';
+require dirname(__DIR__) . '/src/CatalogApi.php';
+require dirname(__DIR__) . '/src/BrowseApi.php';
+require dirname(__DIR__) . '/src/CollectionApi.php';
+require dirname(__DIR__) . '/src/ImportApi.php';
+
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+
+function respond(array $payload, int $status = 200): never
+{
+    http_response_code($status);
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+
+if (!in_array($method, ['GET', 'POST', 'PUT', 'DELETE'], true)) {
+    header('Allow: GET, POST, PUT, DELETE');
+    respond(['error' => ['code' => 'method_not_allowed', 'message' => 'Método não permitido.']], 405);
+}
+
+try {
+    $pdo = Database::connection();
+
+    if ($path === '/api/v1/health' && $method === 'GET') {
+        $pdo->query('SELECT 1');
+        respond(['data' => ['status' => 'ok', 'database' => 'connected']]);
+    }
+
+    if ($path === '/api/v1/catalogue/stats' && $method === 'GET') {
+        $stats = $pdo->query("SELECT
+            (SELECT COUNT(*) FROM issue) AS issue_count,
+            (SELECT COUNT(*) FROM stamp) AS stamp_count,
+            (SELECT COUNT(DISTINCT stamp_id) FROM collection_entry WHERE entry_status = 'owned') AS owned_count,
+            (SELECT COUNT(*) FROM stamp s WHERE NOT EXISTS (
+                SELECT 1 FROM collection_entry c WHERE c.stamp_id = s.id AND c.entry_status = 'owned'
+            )) AS missing_count")->fetch();
+        foreach ($stats as $key => $value) {
+            $stats[$key] = (int) $value;
+        }
+        respond(['data' => $stats]);
+    }
+
+    if (handleBrowseRoute($pdo, $method, $path)) {
+        exit;
+    }
+    handleCatalogRoute($pdo, $method, $path);
+    handleCollectionRoute($pdo, $method, $path);
+    handleImportRoute($pdo, $method, $path);
+    respond(['error' => ['code' => 'not_found', 'message' => 'Endpoint não encontrado.']], 404);
+} catch (InvalidArgumentException $exception) {
+    respond(['error' => ['code' => 'invalid_input', 'message' => $exception->getMessage()]], 400);
+} catch (PDOException $exception) {
+    if ($exception->getCode() === '23000') {
+        respond(['error' => ['code' => 'conflict', 'message' => 'O registo já existe ou está associado a outros registos.']], 409);
+    }
+    error_log((string) $exception);
+    respond(['error' => ['code' => 'server_error', 'message' => 'Não foi possível concluir o pedido.']], 500);
+} catch (Throwable $exception) {
+    error_log((string) $exception);
+    respond(['error' => ['code' => 'server_error', 'message' => 'Não foi possível concluir o pedido.']], 500);
+}

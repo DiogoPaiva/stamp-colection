@@ -1,2 +1,95 @@
-# stamp-colection
-A repo with FE and BE implementation of the software do manage my stamp collection. Php + ReactJs + MySql
+﻿# Catálogo Filatélico Português
+
+Aplicação local para catalogar selos de Portugal e de antigos territórios ultramarinos, gerir uma coleção pessoal e preservar a proveniência dos dados.
+
+## Estado atual
+
+- API PHP e interface React/TypeScript disponíveis para desenvolvimento local.
+- MariaDB contém 18.135 emissões, 63.312 selos e 61.224 imagens associadas, importados como rascunhos a partir do StampVault.
+- Os registos mantêm a proveniência e a licença CC BY 4.0 declarada pela fonte.
+- Os dados de posse pessoal não foram preenchidos; podem ser importados a partir de uma exportação do Colnect.
+- A fonte não inclui tiragens, números Afinsa/Scott nem cotações por estado. Esses campos ficam vazios até haver uma fonte verificável ou introdução manual.
+
+## Estrutura
+
+- `frontend/`: interface React e TypeScript.
+- `backend/`: API REST em PHP e migrações MariaDB.
+- `importer/`: adaptador para as páginas de emissões dos CTT.
+- `scripts/`: captura de fontes abertas, preparação por emissão e importação para MariaDB.
+- `storage/import/`: dados capturados e imagens locais; não são versionados pelo Git.
+- `docs/`: decisões de arquitetura e modelo de dados.
+
+### Organização do frontend
+
+- `frontend/src/app/`: composição da aplicação e estado de navegação.
+- `frontend/src/pages/`: páginas de catálogo, coleção, gestão e importações.
+- `frontend/src/components/`: componentes reutilizáveis, agrupados por área (`catalogue`, `collection`, `imports`, `management`, `layout` e `ui`).
+- `frontend/src/services/`: pedidos à API, com cliente HTTP comum e serviços por área funcional.
+- `frontend/src/types/`: tipos partilhados da API e do domínio.
+- `frontend/src/styles/`: estilos base, componentes de registos e catálogo; `index.css` define a ordem de carregamento.
+- `frontend/src/utils/`: utilitários de apresentação, incluindo tradução de títulos conhecidos.
+
+Os componentes não fazem pedidos HTTP directamente; usam os serviços da sua área, que partilham o tratamento de respostas e erros em `services/httpClient.ts`.
+
+## Requisitos
+
+- PHP 8.5 e MariaDB 10.11 (incluídos no XAMPP instalado).
+- Node.js 24 ou 26 e npm (o frontend usa Vite 8).
+- Python 3.11 ou superior, para preparar e atualizar os dados capturados.
+- Git, para obter os repositórios de dados abertos.
+
+## Base de dados
+
+As migrações ficam em `backend/migrations/` e devem ser aplicadas por ordem numérica. Para uma instalação nova:
+
+1. Inicie o serviço MariaDB no XAMPP e crie a base de dados `stamps_collection` com `utf8mb4_unicode_ci`.
+2. Importe `001_initial_schema.sql` e depois `002_catalogue_enrichment.sql` através do phpMyAdmin.
+3. Copie `backend/config.local.example.php` para `backend/config.local.php` e configure as credenciais locais.
+
+A migração 002 guarda a moeda original, a proveniência idempotente e uma estrutura para futuras cotações por catálogo, condição e edição.
+
+## Capturar e importar o catálogo aberto
+
+A captura e as imagens estão em `storage/import/stampvault/`. Para atualizar a captura e preparar os grupos por emissão:
+
+```powershell
+python scripts/scrape_open_stamp_catalogue.py --output storage/import/stampvault --download-images
+python scripts/prepare_stampvault_import.py --input storage/import/stampvault
+& 'C:\xampp\php\php.exe' scripts/import_stampvault_catalogue.php
+```
+
+O importador liga cada selo à respetiva emissão, guarda a proveniência e aponta para as imagens locais sem criar cópias. É reexecutável: reconhece os registos já associados à fonte. Os registos novos ficam em rascunho para validação histórica e filatélica.
+
+A licença das imagens deve ser mantida com a atribuição StampVault contributors e a referência CC BY 4.0. Os dados não incluem números de catálogo comerciais, tiragens ou valores de venda; não os inferimos.
+
+## Executar a aplicação
+
+1. Inicie o serviço MariaDB no XAMPP.
+2. Na raiz do projeto, arranque a API:
+
+   ```powershell
+   & 'C:\xampp\php\php.exe' -S 127.0.0.1:8000 -t backend/public backend/public/router.php
+   ```
+
+3. Noutro terminal:
+
+   ```powershell
+   Set-Location frontend
+   npm install
+   npm run dev
+   ```
+
+O frontend encaminha `/api` para a API local. `GET /api/v1/health` confirma a ligação. A compilação do frontend pode ser validada com `npm run build`.
+
+## Paginação da API
+
+As listas aceitam `page` e `per_page` e devolvem os resultados em `data` e a contagem em `meta` (`page`, `per_page`, `total`). O tamanho máximo é 250 registos. Exemplos: `/api/v1/issues?page=2&per_page=50` e `/api/v1/catalogue/stamps?territory_ids=30&year=2026&page=1&per_page=25`. Os detalhes de lotes de importação usam `records_page` e `records_per_page` para paginar os registos do lote.
+
+## Princípios de dados
+
+- Uma emissão e cada selo dessa emissão são registos diferentes.
+- Território e administração postal são entidades diferentes, incluindo sucessões históricas.
+- Anos de transição ficam sinalizados para revisão quando a fonte não permite determinar a administração com precisão.
+- Condição e quantidade pertencem ao exemplar pessoal, não ao registo geral do selo.
+- Lacunas de informação ficam vazias em vez de preenchidas por conjectura.
+- Dados pessoais e imagens locais não são versionados pelo Git.

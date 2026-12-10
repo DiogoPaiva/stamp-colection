@@ -1,0 +1,32 @@
+# Adaptador de referência para os cartões públicos do Plano de Emissões CTT.
+# robots.txt indica Content-Signal use=reference; não copia imagens.
+
+[[sources]]
+code = "ctt-plano-emissoes"
+title = "Plano de Emissões Filatélicas CTT"
+organisation = "CTT — Correios de Portugal"
+start_urls = ["https://www.ctt.pt/particulares/filatelia/plano-emissoes/"]
+allowed_domains = ["ctt.pt"]
+request_delay_seconds = 2.0
+max_pages = 1
+max_records = 500
+respect_robots_txt = true
+content_signal_use = "reference"
+
+[sources.selectors]
+record = ".card-container[data-filter*='emissoes']"
+record_link = ""
+next_page = ""
+image = "header img"
+
+[sources.selectors.fields]
+title = ".card-title"
+issue_year = "@data-filter"
+issue_date_text = ".card-content > h6"
+
+[sources.images]
+download_allowed = false
+rights_status = "unknown"
+licence_name = ""
+licence_url = ""
+attribution = "CTT"

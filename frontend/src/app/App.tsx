@@ -1,0 +1,83 @@
+import { useEffect, useState } from 'react';
+import AppSidebar from '../components/layout/AppSidebar';
+import AppTopbar from '../components/layout/AppTopbar';
+import CataloguePage from '../pages/catalogue/CataloguePage';
+import CollectionPage from '../pages/collection/CollectionPage';
+import ManagementPage from '../pages/management/ManagementPage';
+import ImportsPage from '../pages/imports/ImportsPage';
+import { getCatalogueStats, getCatalogueTree } from '../services/catalogueService';
+import type { AppView, ApiConnectionState } from '../types/app';
+import type { CatalogueStats, Country } from '../types/catalogue';
+
+export default function App() {
+  const [countries, setCountries] = useState<Country[]>([]);
+  const [selectedKey, setSelectedKey] = useState('');
+  const [selectedYear, setSelectedYear] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [stats, setStats] = useState<CatalogueStats | null>(null);
+  const [connection, setConnection] = useState<ApiConnectionState>('loading');
+  const [view, setView] = useState<AppView>('catalogue');
+  const [mobileTreeOpen, setMobileTreeOpen] = useState(false);
+
+  useEffect(() => {
+    getCatalogueTree()
+      .then(({ data }) => {
+        setCountries(data);
+        const initial = data.find((country) => country.name === 'Portugal') ?? data[0];
+        if (initial) {
+          setSelectedKey(initial.key);
+          setSelectedYear(initial.years[0]?.year ?? null);
+          setExpanded(new Set([initial.key]));
+        }
+        setConnection('connected');
+      })
+      .catch(() => setConnection('offline'));
+    getCatalogueStats().then(({ data }) => setStats(data)).catch(() => setStats(null));
+  }, []);
+
+  const selectedCountry = countries.find((country) => country.key === selectedKey) ?? null;
+
+  function toggleCountry(country: Country) {
+    setSelectedKey(country.key);
+    setSelectedYear(null);
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(country.key)) next.delete(country.key);
+      else next.add(country.key);
+      return next;
+    });
+  }
+
+  function selectYear(country: Country, year: number | null) {
+    setSelectedKey(country.key);
+    setSelectedYear(year);
+    setExpanded((current) => new Set(current).add(country.key));
+    setMobileTreeOpen(false);
+  }
+
+  function handleOwnershipChanged(newlyOwned: boolean) {
+    if (!newlyOwned) return;
+    setStats((current) => current ? { ...current, owned_count: current.owned_count + 1, missing_count: Math.max(0, current.missing_count - 1) } : current);
+    if (!selectedCountry || selectedYear === null) return;
+    setCountries((current) => current.map((country) => country.key !== selectedCountry.key ? country : {
+      ...country,
+      owned_count: country.owned_count + 1,
+      years: country.years.map((year) => year.year === selectedYear ? { ...year, owned_count: year.owned_count + 1 } : year),
+    }));
+  }
+
+  const heading = view === 'catalogue'
+    ? [selectedCountry?.name, selectedYear].filter(Boolean).join(' \u00b7 ') || 'Selecione um territ\u00f3rio'
+    : ({ collection: 'A minha cole\u00e7\u00e3o', management: 'Gest\u00e3o do cat\u00e1logo', imports: 'Importa\u00e7\u00f5es' } as const)[view];
+
+  return <div className="app-shell">
+    <AppSidebar view={view} mobileOpen={mobileTreeOpen} countries={countries} selectedKey={selectedKey} selectedYear={selectedYear} expanded={expanded} stats={stats} connection={connection} onNavigate={(nextView) => { setView(nextView); setMobileTreeOpen(false); }} onToggleCountry={toggleCountry} onSelectYear={selectYear} />
+    <main className="main-content" id="inicio">
+      <AppTopbar heading={heading} onToggleMobileTree={() => setMobileTreeOpen((open) => !open)} />
+      {view === 'catalogue' && <CataloguePage country={selectedCountry} year={selectedYear} stats={stats} connection={connection} onOwnershipChanged={handleOwnershipChanged} />}
+      {view === 'collection' && <div className="page-content"><CollectionPage /></div>}
+      {view === 'management' && <div className="page-content"><ManagementPage onBack={() => setView('catalogue')} /></div>}
+      {view === 'imports' && <div className="page-content"><ImportsPage onManage={() => setView('management')} /></div>}
+    </main>
+  </div>;
+}

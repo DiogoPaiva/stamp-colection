@@ -1,0 +1,31 @@
+# JavaScript
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# PHP
+backend/vendor/
+backend/.phpunit.cache/
+backend/config.local.php
+
+# Python
+__pycache__/
+*.py[cod]
+importer/.venv/
+importer/venv/
+
+# Local configuration and generated data
+.env
+.env.*
+!.env.example
+importer/runs/**
+!importer/runs/.gitkeep
+*.log
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+storage/
