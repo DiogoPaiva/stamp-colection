@@ -56,9 +56,9 @@
 .year-issue h3 { margin: 0; overflow: hidden; color: #323638; font-size: 14px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .issue-year-label { flex: 0 0 auto; padding: 4px 7px; border-radius: 5px; background: #f1f1ef; color: #626769; font-size: 11px; font-weight: 650; }
 .issue-total { flex: 0 0 auto; color: #858a8c; font-size: 11px; }
-.stamp-list { display: grid; }
-.stamp-list-item { position: relative; display: grid; grid-template-columns: 102px minmax(0, 1fr); gap: 18px; padding: 16px 19px; border-bottom: 1px solid #edeeec; background: #fff; }
-.stamp-list-item:last-child { border-bottom: 0; }
+.stamp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 390px), 1fr)); align-items: stretch; gap: 12px; padding: 13px; }
+.stamp-list-item { position: relative; min-width: 0; display: grid; grid-template-columns: 102px minmax(0, 1fr); gap: 18px; padding: 16px; border: 1px solid #e6e7e5; border-radius: 9px; background: #fff; }
+.stamp-list-item:last-child { border-bottom: 1px solid #e6e7e5; }
 .stamp-list-item.is-menu-open { z-index: 20; }
 .stamp-image { position: relative; z-index: 1; width: 102px; height: 126px; flex: 0 0 auto; display: grid; place-items: center; overflow: visible; border: 0; border-radius: 6px; padding: 0; background: #f3f4f1; cursor: zoom-in; }
 .stamp-image img { position: relative; z-index: 1; width: 100%; height: 100%; border-radius: 5px; background: #fff; object-fit: contain; transition: transform 180ms ease, box-shadow 180ms ease; transform-origin: left center; }
@@ -90,6 +90,9 @@
 .stamp-add-button:hover, .stamp-add-button[aria-expanded="true"] { border-color: #b7c8bb; background: #edf4ef; }
 .stamp-add-button.already-owned { color: #287044; }
 .stamp-add-button svg { width: 15px; height: 15px; }
+.stamp-edit-button { width: 30px; height: 30px; display: grid; place-items: center; margin-left: auto; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #929894; cursor: pointer; }
+.stamp-edit-button:hover, .stamp-edit-button:focus-visible { border-color: #e2e5e2; background: #f5f6f4; color: #46534a; }
+.stamp-edit-button svg { width: 14px; height: 14px; }
 .stamp-quick-add { position: absolute; top: calc(100% + 7px); left: 0; z-index: 25; display: grid; grid-template-columns: minmax(0, 1fr) 80px auto; align-items: end; gap: 8px; width: min(460px, calc(100vw - 380px)); margin: 0; padding: 12px; border: 1px solid #dfe5df; border-radius: 8px; background: #fff; box-shadow: 0 14px 36px #15191b30; }
 .stamp-quick-add label { min-width: 0; display: grid; gap: 4px; color: #737a76; font-size: 10px; }
 .stamp-quick-add select, .stamp-quick-add input { width: 100%; min-width: 0; height: 32px; border: 1px solid #dfe3df; border-radius: 5px; background: #fff; padding: 0 7px; color: #424946; font-size: 11px; }
@@ -108,6 +111,7 @@
 .stamp-lightbox-empty { display: grid; place-content: center; justify-items: center; gap: 10px; color: #7d8580; }
 .stamp-lightbox-empty svg { width: 48px; height: 48px; }
 @media (max-width: 720px) {
+  .stamp-list { grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 9px; }
   .stamp-list-item { grid-template-columns: 76px minmax(0, 1fr); gap: 12px; padding: 12px; }
   .stamp-image { width: 76px; height: 96px; }
   .stamp-list-topline, .stamp-value-reference { align-items: flex-start; flex-direction: column; gap: 6px; }
@@ -125,6 +129,7 @@
 /* Edição em modal */
 .modal-backdrop { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 24px; background: #1d2022a6; backdrop-filter: blur(3px); }
 .record-form.edit-modal { width: min(940px, 100%); max-height: min(92vh, 900px); overflow-y: auto; margin: 0; padding: 23px 25px; border: 1px solid #e6e7e5; border-radius: 13px; box-shadow: 0 24px 80px #11182740; }
+.stamp-edit-modal { width: min(820px, 100%); }
 .modal-close { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px; }
 .modal-close svg, .remove-link svg { width: 17px; height: 17px; }
 .icon-action { width: 34px; height: 34px; flex: 0 0 auto; display: grid; place-items: center; border: 1px solid #e5e6e4; border-radius: 7px; background: #fff; color: #555b5d; }
