@@ -4,7 +4,8 @@ import PaginationControls from '../../components/ui/PaginationControls';
 import CatalogueStatsCards from '../../components/catalogue/CatalogueStatsCards';
 import IssueGroup from '../../components/catalogue/IssueGroup';
 import StampLightbox from '../../components/catalogue/StampLightbox';
-import { getCatalogueStamps } from '../../services/catalogueService';
+import StampEditModal from '../../components/catalogue/StampEditModal';
+import { getCatalogueStamp, getCatalogueStamps, type EditableStamp } from '../../services/catalogueService';
 import { titlePt } from '../../utils/titlePt';
 import type { ApiConnectionState } from '../../types/app';
 import type { CatalogueStats, Country, Stamp } from '../../types/catalogue';
@@ -19,6 +20,9 @@ export default function CataloguePage({ country, year, stats, connection, onOwne
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const [previewStamp, setPreviewStamp] = useState<Stamp | null>(null);
+  const [editingStamp, setEditingStamp] = useState<EditableStamp | null>(null);
+  const [editLoading, setEditLoading] = useState(false);
+  const [refreshVersion, setRefreshVersion] = useState(0);
 
   useEffect(() => { setPage(1); }, [country?.key, year]);
 
@@ -32,7 +36,7 @@ export default function CataloguePage({ country, year, stats, connection, onOwne
       .then((payload) => { setStamps(payload.data); setTotal(payload.meta.total); })
       .catch((cause: unknown) => { if (cause instanceof DOMException && cause.name === 'AbortError') return; setError(cause instanceof Error ? cause.message : 'Não foi possível carregar os selos.'); });
     return () => controller.abort();
-  }, [country, year, page, pageSize, search]);
+  }, [country, year, page, pageSize, search, refreshVersion]);
 
   useEffect(() => {
     if (!previewStamp) return;
@@ -60,6 +64,19 @@ export default function CataloguePage({ country, year, stats, connection, onOwne
     if (newlyOwned) onOwnershipChanged(true);
   }
 
+  async function handleEdit(stamp: Stamp) {
+    setEditLoading(true);
+    setError('');
+    try {
+      const payload = await getCatalogueStamp(stamp.id);
+      setEditingStamp(payload.data);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível abrir o selo para edição.');
+    } finally {
+      setEditLoading(false);
+    }
+  }
+
   return <div className="page-content browser-page">
     <section className="welcome-row browser-welcome"><div><p className="eyebrow">CATÁLOGO FILATÉLICO</p><h1>{country?.flag} {country?.name ?? 'Portugal e antigos territórios'}</h1><p className="welcome-copy">Emissões organizadas por anuidades filatélicas.</p></div><div className="browser-total"><strong>{stats?.stamp_count.toLocaleString('pt-PT') ?? '—'}</strong><span>selos catalogados</span></div></section>
     <CatalogueStatsCards stats={stats} />
@@ -70,10 +87,12 @@ export default function CataloguePage({ country, year, stats, connection, onOwne
       {connection === 'offline' || error ? <div className="empty-state"><div className="empty-art error-art"><Icon name="empty" /></div><h3>Não foi possível carregar o catálogo</h3><p>{error || 'Confirme que a API PHP e o serviço MariaDB estão ativos.'}</p><code>GET /api/v1/health</code></div>
         : year === null ? <div className="empty-state"><div className="empty-art"><Icon name="empty" /></div><h3>Escolha uma anuidade</h3><p>Expanda um território na árvore à esquerda e selecione o ano das emissões.</p></div>
           : stamps.length === 0 ? <div className="empty-state"><div className="empty-art"><Icon name="empty" /></div><h3>{search ? 'Não foram encontrados selos' : 'Esta anuidade não tem selos catalogados'}</h3><p>{search ? 'Altere os termos da pesquisa.' : 'Os registos da anuidade podem ser revistos na gestão do catálogo.'}</p></div>
-            : <div className="year-issue-list">{issues.map((issue) => <IssueGroup key={issue.id} year={year} issue={issue} onPreview={setPreviewStamp} onAdded={handleAdded} />)}</div>}
+            : <div className="year-issue-list">{issues.map((issue) => <IssueGroup key={issue.id} year={year} issue={issue} onPreview={setPreviewStamp} onEdit={(stamp) => void handleEdit(stamp)} onAdded={handleAdded} />)}</div>}
       {year !== null && <PaginationControls page={page} pageSize={pageSize} total={total} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />}
     </section>
     <footer className="page-footer"><span>Arquivo Filatélico</span><span>Dados com proveniência · catálogo em revisão</span><span>Ambiente local</span></footer>
     <StampLightbox stamp={previewStamp} onClose={() => setPreviewStamp(null)} />
+    {editLoading && <div className="modal-backdrop" role="presentation"><div className="record-form edit-modal" role="status">A carregar os dados do selo…</div></div>}
+    {editingStamp && <StampEditModal stamp={editingStamp} onClose={() => setEditingStamp(null)} onSaved={() => { setEditingStamp(null); setRefreshVersion((version) => version + 1); }} />}
   </div>;
 }

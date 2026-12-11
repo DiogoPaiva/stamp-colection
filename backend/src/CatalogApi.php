@@ -161,6 +161,7 @@ function normaliseCatalogInput(string $resource, array $input): array
         return [
             'issue_id' => (int) $issueId,
             'sequence_no' => (int) $sequence,
+            'afinsa_number' => nullableText($input, 'afinsa_number', 100),
             'catalogue_name' => nullableText($input, 'catalogue_name', 200),
             'denomination' => nullableNumber($input, 'denomination'),
             'currency_code' => nullableText($input, 'currency_code', 3),
@@ -278,6 +279,9 @@ function fetchCatalogRow(PDO $pdo, string $resource, int $id): ?array
     }
     if ($resource === 'stamps') {
         $statement = $pdo->prepare("SELECT s.*, i.title AS issue_title, i.issue_year,
+                                           (SELECT scr.catalogue_number FROM stamp_catalog_reference scr
+                                            JOIN catalog_reference cr ON cr.id = scr.catalog_reference_id
+                                            WHERE scr.stamp_id = s.id AND cr.name = 'Afinsa' ORDER BY scr.id LIMIT 1) AS afinsa_number,
                                            COALESCE((SELECT SUM(ce.quantity) FROM collection_entry ce WHERE ce.stamp_id = s.id AND ce.entry_status = 'owned'), 0) AS owned_quantity
                                     FROM stamp s JOIN issue i ON i.id = s.issue_id WHERE s.id = ?");
         $statement->execute([$id]);
@@ -341,6 +345,18 @@ function replaceIssueTerritories(PDO $pdo, int $issueId, array $territoryIds): v
             throw new InvalidArgumentException('A lista de territórios contém um identificador inválido.');
         }
         $insert->execute([$issueId, (int) $validatedId]);
+    }
+}
+
+function saveAfinsaReference(PDO $pdo, int $stampId, ?string $number): void
+{
+    $catalogue = $pdo->query("SELECT id FROM catalog_reference WHERE name = 'Afinsa' ORDER BY id LIMIT 1");
+    $catalogueId = $catalogue->fetchColumn();
+    if ($catalogueId === false) return;
+    $pdo->prepare('DELETE FROM stamp_catalog_reference WHERE stamp_id = ? AND catalog_reference_id = ?')->execute([$stampId, $catalogueId]);
+    if ($number !== null) {
+        $pdo->prepare('INSERT INTO stamp_catalog_reference (stamp_id, catalog_reference_id, catalogue_number) VALUES (?, ?, ?)')
+            ->execute([$stampId, $catalogueId, $number]);
     }
 }
 
@@ -440,6 +456,8 @@ function handleCatalogRoute(PDO $pdo, string $method, string $path): bool
     if ($method === 'POST' && $id === null) {
         $input = readJsonBody();
         $values = normaliseCatalogInput($resource, $input);
+        $afinsaNumber = $values['afinsa_number'] ?? null;
+        unset($values['afinsa_number']);
         $columns = array_keys($values);
         $columnSql = implode(', ', $columns);
         $placeholderSql = implode(', ', array_fill(0, count($columns), '?'));
@@ -462,6 +480,9 @@ function handleCatalogRoute(PDO $pdo, string $method, string $path): bool
                 }
                 replaceIssueTerritories($pdo, $newId, $input['territory_ids']);
             }
+            if ($resource === 'stamps' && array_key_exists('afinsa_number', $input)) {
+                saveAfinsaReference($pdo, $newId, $afinsaNumber);
+            }
             $pdo->commit();
         } catch (Throwable $exception) {
             if ($pdo->inTransaction()) {
@@ -478,6 +499,8 @@ function handleCatalogRoute(PDO $pdo, string $method, string $path): bool
         }
         $input = readJsonBody();
         $values = normaliseCatalogInput($resource, $input);
+        $afinsaNumber = $values['afinsa_number'] ?? null;
+        unset($values['afinsa_number']);
         $assignments = implode(', ', array_map(static fn (string $column): string => "{$column} = ?", array_keys($values)));
 
         $pdo->beginTransaction();
@@ -496,6 +519,9 @@ function handleCatalogRoute(PDO $pdo, string $method, string $path): bool
                     throw new InvalidArgumentException('A lista de territórios tem formato inválido.');
                 }
                 replaceIssueTerritories($pdo, $id, $input['territory_ids']);
+            }
+            if ($resource === 'stamps' && array_key_exists('afinsa_number', $input)) {
+                saveAfinsaReference($pdo, $id, $afinsaNumber);
             }
             $pdo->commit();
         } catch (Throwable $exception) {

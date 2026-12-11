@@ -4,9 +4,9 @@ import { addCollectionEntry } from '../../services/collectionService';
 import { titlePt } from '../../utils/titlePt';
 import type { Stamp } from '../../types/catalogue';
 
-type Props = { stamp: Stamp; issueTitle: string; onPreview: (stamp: Stamp) => void; onAdded: (stamp: Stamp, quantity: number, condition: string) => void };
+type Props = { stamp: Stamp; issueTitle: string; onPreview: (stamp: Stamp) => void; onEdit: (stamp: Stamp) => void; onAdded: (stamp: Stamp, quantity: number, condition: string) => void };
 
-export default function StampListItem({ stamp, issueTitle, onPreview, onAdded }: Props) {
+export default function StampListItem({ stamp, issueTitle, onPreview, onEdit, onAdded }: Props) {
   const [formOpen, setFormOpen] = useState(false);
   const [condition, setCondition] = useState('Usado');
   const [quantity, setQuantity] = useState(1);
@@ -68,6 +68,7 @@ export default function StampListItem({ stamp, issueTitle, onPreview, onAdded }:
       </div>
       <div className="stamp-list-actions" ref={menuRef}>
         <button className={`stamp-add-button ${stamp.owned_quantity > 0 ? 'already-owned' : ''}`} type="button" onClick={() => { setMessage(null); setFormOpen((open) => !open); }} aria-expanded={formOpen} aria-label={`Adicionar ${title} à coleção`}><Icon name={stamp.owned_quantity > 0 ? 'check' : 'plus'} /><span>{stamp.owned_quantity > 0 ? 'Adicionar exemplar' : 'Adicionar à coleção'}</span></button>
+        <button className="stamp-edit-button" type="button" onClick={() => onEdit(stamp)} aria-label={`Editar informação: ${title}`} title="Editar informação do selo"><Icon name="edit" /></button>
         {formOpen && <form className="stamp-quick-add" onSubmit={(event) => void save(event)}>
           <label>Estado<select value={condition} onChange={(event) => setCondition(event.target.value)}><option>Usado</option><option>Com charneira</option><option>Sem charneira</option><option>MNH — novo, sem charneira</option><option>MH — novo, com charneira</option><option>MNG — novo, sem goma</option></select></label>
           <label>Quantidade<input type="number" min="1" max="65535" value={quantity} onChange={(event) => setQuantity(Math.max(1, Number(event.target.value)))} /></label>
