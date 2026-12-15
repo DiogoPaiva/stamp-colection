@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Icon from '../ui/Icon';
 import { addCollectionEntry } from '../../services/collectionService';
+import { formatFaceValue } from '../../utils/faceValue';
 import { titlePt } from '../../utils/titlePt';
 import type { Stamp } from '../../types/catalogue';
 
@@ -13,7 +14,7 @@ export default function StampListItem({ stamp, issueTitle, onPreview, onEdit, on
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const title = titlePt(stamp.catalogue_name || issueTitle);
+  const title = stamp.catalogue_name_pt || titlePt(stamp.catalogue_name || issueTitle);
 
   useEffect(() => {
     if (!formOpen) return;
@@ -56,7 +57,7 @@ export default function StampListItem({ stamp, issueTitle, onPreview, onEdit, on
         <span className="stamp-sequence">Selo n.º {stamp.sequence_no}</span>
       </div>
       <div className="stamp-value-reference">
-        <strong className="stamp-face-value"><Icon name="value" />{stamp.face_text || 'Valor facial não indicado'}{stamp.currency_text && stamp.currency_text !== stamp.face_text ? ` ${stamp.currency_text}` : ''}</strong>
+        <strong className="stamp-face-value"><Icon name="value" />{formatFaceValue(stamp.face_text, stamp.currency_text) || 'Valor facial não indicado'}</strong>
         <span className="stamp-catalogue-number"><Icon name="catalogue" />Afinsa: {stamp.afinsa_number || '—'}</span>
       </div>
       <h4 className="stamp-list-title">{title}</h4>

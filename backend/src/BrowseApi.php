@@ -22,7 +22,7 @@ function territoryFlag(string $code): string
 function fetchCatalogueTree(PDO $pdo): array
 {
     $statement = $pdo->query("SELECT t.id AS territory_id, t.code AS territory_code, t.canonical_name,
-                                     i.id AS issue_id, i.title, i.issue_year,
+                                     i.id AS issue_id, i.title, i.title_pt, i.issue_year,
                                      COUNT(DISTINCT s.id) AS stamp_count,
                                      COUNT(DISTINCT CASE WHEN ce.id IS NOT NULL THEN s.id END) AS owned_count
                               FROM territory t
@@ -30,7 +30,7 @@ function fetchCatalogueTree(PDO $pdo): array
                               INNER JOIN issue i ON i.id = it.issue_id
                               LEFT JOIN stamp s ON s.issue_id = i.id
                               LEFT JOIN collection_entry ce ON ce.stamp_id = s.id AND ce.entry_status = 'owned'
-                              GROUP BY t.id, t.code, t.canonical_name, i.id, i.title, i.issue_year
+                              GROUP BY t.id, t.code, t.canonical_name, i.id, i.title, i.title_pt, i.issue_year
                               ORDER BY t.canonical_name, i.issue_year DESC, i.title");
     $countries = [];
     while ($row = $statement->fetch()) {
@@ -57,6 +57,7 @@ function fetchCatalogueTree(PDO $pdo): array
             $issue = [
                 'id' => $issueId,
                 'title' => (string) $row['title'],
+                'title_pt' => $row['title_pt'] !== null ? (string) $row['title_pt'] : null,
                 'year' => $row['issue_year'] === null ? null : (int) $row['issue_year'],
                 'stamp_count' => (int) $row['stamp_count'],
                 'owned_count' => (int) $row['owned_count'],
@@ -97,8 +98,8 @@ function handleBrowseRoute(PDO $pdo, string $method, string $path): bool
         $where = 'i.issue_year = ? AND it.territory_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')';
         $params = [$year, ...$ids];
         if ($query !== '') {
-            $where .= ' AND (i.title LIKE ? OR s.catalogue_name LIKE ? OR s.face_text LIKE ?)';
-            array_push($params, '%' . $query . '%', '%' . $query . '%', '%' . $query . '%');
+            $where .= ' AND (i.title LIKE ? OR i.title_pt LIKE ? OR s.catalogue_name LIKE ? OR s.catalogue_name_pt LIKE ? OR s.face_text LIKE ?)';
+            array_push($params, '%' . $query . '%', '%' . $query . '%', '%' . $query . '%', '%' . $query . '%', '%' . $query . '%');
         }
         $from = " FROM stamp s INNER JOIN issue i ON i.id = s.issue_id
                   INNER JOIN issue_territory it ON it.issue_id = i.id
@@ -106,12 +107,12 @@ function handleBrowseRoute(PDO $pdo, string $method, string $path): bool
         $count = $pdo->prepare('SELECT COUNT(DISTINCT s.id)' . $from);
         $count->execute($params);
         $total = (int) $count->fetchColumn();
-        $sql = "SELECT s.id, s.issue_id, s.sequence_no, s.catalogue_name, s.denomination, s.currency_text,
+        $sql = "SELECT s.id, s.issue_id, s.sequence_no, s.catalogue_name, s.catalogue_name_pt, s.denomination, s.currency_text,
                        s.face_text, s.perforation, s.width_mm, s.height_mm, s.quantity_issued,
                        (SELECT scr.catalogue_number FROM stamp_catalog_reference scr
                         INNER JOIN catalog_reference cr ON cr.id = scr.catalog_reference_id
                         WHERE scr.stamp_id = s.id AND cr.name = 'Afinsa' ORDER BY scr.id LIMIT 1) AS afinsa_number,
-                       i.title AS issue_title, i.issue_year,
+                       i.title AS issue_title, i.title_pt AS issue_title_pt, i.issue_year,
                        COALESCE((SELECT SUM(ce.quantity) FROM collection_entry ce WHERE ce.stamp_id = s.id AND ce.entry_status = 'owned'), 0) AS owned_quantity,
                        (SELECT GROUP_CONCAT(DISTINCT ce.item_condition ORDER BY ce.item_condition SEPARATOR ', ')
                         FROM collection_entry ce WHERE ce.stamp_id = s.id AND ce.entry_status = 'owned' AND ce.item_condition IS NOT NULL) AS owned_condition,

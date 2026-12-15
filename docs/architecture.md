@@ -14,6 +14,8 @@
 
 Uma `issue` (emissão) liga-se à administração postal responsável e, quando conhecida, ao território ou territórios a que se aplica. Cada `stamp` (selo individual) liga-se a uma emissão. Assim, uma alteração de soberania ou administração não muda retroactivamente a entidade emissora de emissões anteriores, e a pesquisa por território não depende de inferências.
 
+Cada selo pode ter um valor de catálogo e um valor de colecionador, em EUR, acompanhados pela fonte e pelo ano da avaliação. Estes campos são independentes: o valor de colecionador não é inferido por uma proporção fixa do valor de catálogo. Os totais pessoais incluem apenas avaliações conhecidas e são ponderados pela quantidade possuída.
+
 ## Proveniência e validação
 
 `data_source` descreve a publicação ou fonte consultada, incluindo URL, data de acesso e condições de utilização. As tabelas `issue_source` e `stamp_source` registam que fonte sustenta um registo, os campos cobertos, a localização na fonte e o estado de verificação. Cada importação tem um lote e preserva o conteúdo original recebido para permitir revisão e rastreio.

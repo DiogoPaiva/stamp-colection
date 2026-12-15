@@ -81,6 +81,17 @@ function nullableNumber(array $input, string $key, int $scale = 4): ?string
     return $value;
 }
 
+function nullableMoney(array $input, string $key): ?string
+{
+    $value = trim((string) ($input[$key] ?? ''));
+    if (str_contains($value, ',') && str_contains($value, '.')) {
+        throw new InvalidArgumentException("O campo {$key} tem de usar apenas uma separadora decimal.");
+    }
+
+    $input[$key] = str_replace(',', '.', $value);
+    return nullableNumber($input, $key, 2);
+}
+
 function nullableDate(array $input, string $key): ?string
 {
     $value = trim((string) ($input[$key] ?? ''));
@@ -134,6 +145,7 @@ function normaliseCatalogInput(string $resource, array $input): array
         return [
             'postal_administration_id' => (int) $administrationId,
             'title' => requiredText($input, 'title', 240),
+            'title_pt' => nullableText($input, 'title_pt', 240),
             'issue_year' => nullableYear($input, 'issue_year'),
             'issue_date' => nullableDate($input, 'issue_date'),
             'purpose' => nullableText($input, 'purpose', 240),
@@ -157,16 +169,25 @@ function normaliseCatalogInput(string $resource, array $input): array
             throw new InvalidArgumentException('Estado do selo inválido.');
         }
         $quantity = nullableQuantity($input, 'quantity_issued');
+        $catalogueValue = nullableMoney($input, 'catalogue_value');
+        $collectorValue = nullableMoney($input, 'collector_value');
 
         return [
             'issue_id' => (int) $issueId,
             'sequence_no' => (int) $sequence,
             'afinsa_number' => nullableText($input, 'afinsa_number', 100),
             'catalogue_name' => nullableText($input, 'catalogue_name', 200),
+            'catalogue_name_pt' => nullableText($input, 'catalogue_name_pt', 200),
             'denomination' => nullableNumber($input, 'denomination'),
             'currency_code' => nullableText($input, 'currency_code', 3),
             'currency_text' => nullableText($input, 'currency_text', 100),
             'face_text' => nullableText($input, 'face_text', 100),
+            'catalogue_value' => $catalogueValue,
+            'catalogue_value_source' => $catalogueValue === null ? null : nullableText($input, 'catalogue_value_source', 100),
+            'catalogue_value_year' => $catalogueValue === null ? null : nullableYear($input, 'catalogue_value_year'),
+            'collector_value' => $collectorValue,
+            'collector_value_source' => $collectorValue === null ? null : nullableText($input, 'collector_value_source', 100),
+            'collector_value_year' => $collectorValue === null ? null : nullableYear($input, 'collector_value_year'),
             'surcharge' => nullableNumber($input, 'surcharge'),
             'colour_description' => nullableText($input, 'colour_description', 200),
             'printing_process' => nullableText($input, 'printing_process', 160),
@@ -214,7 +235,7 @@ function fetchCatalogRows(PDO $pdo, string $resource): array
     }
 
     if ($resource === 'issues') {
-        $statement = $pdo->query("SELECT i.id, i.postal_administration_id, i.title, i.issue_year, i.issue_date,
+        $statement = $pdo->query("SELECT i.id, i.postal_administration_id, i.title, i.title_pt, i.issue_year, i.issue_date,
                                          i.purpose, i.historical_notes, i.design_notes, i.record_status,
                                          pa.name AS administration_name,
                                          COUNT(DISTINCT st.id) AS stamp_count,
@@ -240,13 +261,18 @@ function fetchCatalogRows(PDO $pdo, string $resource): array
     }
 
     if ($resource === 'stamps') {
-        $rows = $pdo->query("SELECT s.*, i.title AS issue_title, i.issue_year
+        $rows = $pdo->query("SELECT s.*, i.title AS issue_title, i.title_pt AS issue_title_pt, i.issue_year,
+                                    (SELECT im.id FROM image im WHERE im.stamp_id = s.id AND im.image_role = 'thumbnail' ORDER BY im.id LIMIT 1) AS image_id,
+                                    (SELECT im.id FROM image im WHERE im.stamp_id = s.id ORDER BY CASE im.image_role WHEN 'thumbnail' THEN 0 ELSE 1 END, im.id LIMIT 1) AS any_image_id
                              FROM stamp s INNER JOIN issue i ON i.id = s.issue_id
                              ORDER BY i.issue_year DESC, i.title, s.sequence_no")->fetchAll();
         foreach ($rows as &$row) {
             $row['id'] = (int) $row['id'];
             $row['issue_id'] = (int) $row['issue_id'];
             $row['sequence_no'] = (int) $row['sequence_no'];
+            $imageId = (int) ($row['image_id'] ?? $row['any_image_id'] ?? 0);
+            $row['image_url'] = $imageId > 0 ? '/api/v1/images/' . $imageId : null;
+            unset($row['image_id'], $row['any_image_id']);
         }
         unset($row);
         return $rows;
@@ -258,7 +284,7 @@ function fetchCatalogRows(PDO $pdo, string $resource): array
 function fetchCatalogRow(PDO $pdo, string $resource, int $id): ?array
 {
     if ($resource === 'issues') {
-        $statement = $pdo->prepare("SELECT i.id, i.postal_administration_id, i.title, i.issue_year, i.issue_date,
+        $statement = $pdo->prepare("SELECT i.id, i.postal_administration_id, i.title, i.title_pt, i.issue_year, i.issue_date,
                                            i.purpose, i.historical_notes, i.design_notes, i.record_status,
                                            pa.name AS administration_name,
                                            (SELECT COUNT(*) FROM stamp st WHERE st.issue_id = i.id) AS stamp_count,
@@ -278,7 +304,7 @@ function fetchCatalogRow(PDO $pdo, string $resource, int $id): ?array
         return $row;
     }
     if ($resource === 'stamps') {
-        $statement = $pdo->prepare("SELECT s.*, i.title AS issue_title, i.issue_year,
+        $statement = $pdo->prepare("SELECT s.*, i.title AS issue_title, i.title_pt AS issue_title_pt, i.issue_year,
                                            (SELECT scr.catalogue_number FROM stamp_catalog_reference scr
                                             JOIN catalog_reference cr ON cr.id = scr.catalog_reference_id
                                             WHERE scr.stamp_id = s.id AND cr.name = 'Afinsa' ORDER BY scr.id LIMIT 1) AS afinsa_number,
@@ -394,12 +420,12 @@ function handleCatalogRoute(PDO $pdo, string $method, string $path): bool
             $territoryId = isset($_GET['territory_id']) && ctype_digit((string) $_GET['territory_id']) ? (int) $_GET['territory_id'] : null;
             if ($year !== null) { $where[] = 'i.issue_year = ?'; $params[] = $year; }
             if ($territoryId !== null) { $where[] = 'EXISTS (SELECT 1 FROM issue_territory fit WHERE fit.issue_id = i.id AND fit.territory_id = ?)'; $params[] = $territoryId; }
-            if ($query !== '') { $where[] = '(i.title LIKE ? OR i.purpose LIKE ? OR i.historical_notes LIKE ? OR pa.name LIKE ?)'; array_push($params, ...array_fill(0, 4, '%' . $query . '%')); }
+            if ($query !== '') { $where[] = '(i.title LIKE ? OR i.title_pt LIKE ? OR i.purpose LIKE ? OR i.historical_notes LIKE ? OR pa.name LIKE ?)'; array_push($params, ...array_fill(0, 5, '%' . $query . '%')); }
             $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
             $count = $pdo->prepare('SELECT COUNT(*) FROM issue i INNER JOIN postal_administration pa ON pa.id = i.postal_administration_id' . $whereSql);
             $count->execute($params);
             $total = (int) $count->fetchColumn();
-            $list = $pdo->prepare("SELECT i.id, i.postal_administration_id, i.title, i.issue_year, i.issue_date, i.purpose,
+            $list = $pdo->prepare("SELECT i.id, i.postal_administration_id, i.title, i.title_pt, i.issue_year, i.issue_date, i.purpose,
                                           i.historical_notes, i.design_notes, i.record_status, pa.name AS administration_name,
                                           (SELECT COUNT(*) FROM stamp st WHERE st.issue_id = i.id) AS stamp_count,
                                           (SELECT GROUP_CONCAT(DISTINCT t.canonical_name ORDER BY t.canonical_name SEPARATOR ', ')
@@ -428,20 +454,25 @@ function handleCatalogRoute(PDO $pdo, string $method, string $path): bool
             if ($collectionFilter === 'missing') $whereSql = " WHERE NOT EXISTS (SELECT 1 FROM collection_entry ce WHERE ce.stamp_id = s.id AND ce.entry_status = 'owned')";
             if ($collectionFilter === 'owned') $whereSql = " WHERE EXISTS (SELECT 1 FROM collection_entry ce WHERE ce.stamp_id = s.id AND ce.entry_status = 'owned')";
             if ($query !== '') {
-                $whereSql .= ($whereSql === '' ? ' WHERE ' : ' AND ') . '(s.catalogue_name LIKE ? OR s.face_text LIKE ? OR i.title LIKE ? OR s.technical_notes LIKE ?)';
-                $params = array_fill(0, 4, '%' . $query . '%');
+                $whereSql .= ($whereSql === '' ? ' WHERE ' : ' AND ') . '(s.catalogue_name LIKE ? OR s.catalogue_name_pt LIKE ? OR s.face_text LIKE ? OR i.title LIKE ? OR i.title_pt LIKE ? OR s.technical_notes LIKE ?)';
+                $params = array_fill(0, 6, '%' . $query . '%');
             }
             $count = $pdo->prepare('SELECT COUNT(*) FROM stamp s INNER JOIN issue i ON i.id = s.issue_id' . $whereSql);
             $count->execute($params);
             $total = (int) $count->fetchColumn();
-            $list = $pdo->prepare("SELECT s.*, i.title AS issue_title, i.issue_year,
-                                          COALESCE((SELECT SUM(ce.quantity) FROM collection_entry ce WHERE ce.stamp_id = s.id AND ce.entry_status = 'owned'), 0) AS owned_quantity
+            $list = $pdo->prepare("SELECT s.*, i.title AS issue_title, i.title_pt AS issue_title_pt, i.issue_year,
+                                          COALESCE((SELECT SUM(ce.quantity) FROM collection_entry ce WHERE ce.stamp_id = s.id AND ce.entry_status = 'owned'), 0) AS owned_quantity,
+                                          (SELECT im.id FROM image im WHERE im.stamp_id = s.id AND im.image_role = 'thumbnail' ORDER BY im.id LIMIT 1) AS image_id,
+                                          (SELECT im.id FROM image im WHERE im.stamp_id = s.id ORDER BY CASE im.image_role WHEN 'thumbnail' THEN 0 ELSE 1 END, im.id LIMIT 1) AS any_image_id
                                    FROM stamp s INNER JOIN issue i ON i.id = s.issue_id{$whereSql}
                                    ORDER BY i.issue_year DESC, i.title, s.sequence_no LIMIT {$perPage} OFFSET {$offset}");
             $list->execute($params);
             $rows = $list->fetchAll();
             foreach ($rows as &$row) {
                 foreach (['id', 'issue_id', 'sequence_no', 'issue_year', 'quantity_issued', 'owned_quantity'] as $field) if ($row[$field] !== null) $row[$field] = (int) $row[$field];
+                $imageId = (int) ($row['image_id'] ?? $row['any_image_id'] ?? 0);
+                $row['image_url'] = $imageId > 0 ? '/api/v1/images/' . $imageId : null;
+                unset($row['image_id'], $row['any_image_id']);
             }
             unset($row);
             respond(['data' => $rows, 'meta' => ['page' => $page, 'per_page' => $perPage, 'total' => $total]]);

@@ -6,8 +6,10 @@ import CollectionPage from '../pages/collection/CollectionPage';
 import ManagementPage from '../pages/management/ManagementPage';
 import ImportsPage from '../pages/imports/ImportsPage';
 import { getCatalogueStats, getCatalogueTree } from '../services/catalogueService';
+import { getCollectionStats } from '../services/collectionService';
 import type { AppView, ApiConnectionState } from '../types/app';
 import type { CatalogueStats, Country } from '../types/catalogue';
+import type { CollectionStats } from '../types/collection';
 
 export default function App() {
   const [countries, setCountries] = useState<Country[]>([]);
@@ -15,9 +17,15 @@ export default function App() {
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [stats, setStats] = useState<CatalogueStats | null>(null);
+  const [collectionStats, setCollectionStats] = useState<CollectionStats | null>(null);
   const [connection, setConnection] = useState<ApiConnectionState>('loading');
   const [view, setView] = useState<AppView>('catalogue');
+  const [collectionModalOpen, setCollectionModalOpen] = useState(false);
   const [mobileTreeOpen, setMobileTreeOpen] = useState(false);
+
+  function refreshCollectionStats() {
+    getCollectionStats().then(({ data }) => setCollectionStats(data)).catch(() => setCollectionStats(null));
+  }
 
   useEffect(() => {
     getCatalogueTree()
@@ -33,6 +41,7 @@ export default function App() {
       })
       .catch(() => setConnection('offline'));
     getCatalogueStats().then(({ data }) => setStats(data)).catch(() => setStats(null));
+    refreshCollectionStats();
   }, []);
 
   const selectedCountry = countries.find((country) => country.key === selectedKey) ?? null;
@@ -56,6 +65,7 @@ export default function App() {
   }
 
   function handleOwnershipChanged(newlyOwned: boolean) {
+    refreshCollectionStats();
     if (!newlyOwned) return;
     setStats((current) => current ? { ...current, owned_count: current.owned_count + 1, missing_count: Math.max(0, current.missing_count - 1) } : current);
     if (!selectedCountry || selectedYear === null) return;
@@ -68,15 +78,15 @@ export default function App() {
 
   const heading = view === 'catalogue'
     ? [selectedCountry?.name, selectedYear].filter(Boolean).join(' \u00b7 ') || 'Selecione um territ\u00f3rio'
-    : ({ collection: 'A minha cole\u00e7\u00e3o', management: 'Gest\u00e3o do cat\u00e1logo', imports: 'Importa\u00e7\u00f5es' } as const)[view];
+    : ({ collection: 'A minha cole\u00e7\u00e3o', management: 'Cat\u00e1logo · Edi\u00e7\u00e3o', imports: 'Importa\u00e7\u00f5es' } as const)[view];
 
   return <div className="app-shell">
-    <AppSidebar view={view} mobileOpen={mobileTreeOpen} countries={countries} selectedKey={selectedKey} selectedYear={selectedYear} expanded={expanded} stats={stats} connection={connection} onNavigate={(nextView) => { setView(nextView); setMobileTreeOpen(false); }} onToggleCountry={toggleCountry} onSelectYear={selectYear} />
+    <AppSidebar view={view} mobileOpen={mobileTreeOpen} countries={countries} selectedKey={selectedKey} selectedYear={selectedYear} expanded={expanded} collectionStats={collectionStats} connection={connection} onNavigate={(nextView) => { setView(nextView); setMobileTreeOpen(false); }} onToggleCountry={toggleCountry} onSelectYear={selectYear} />
     <main className="main-content" id="inicio">
-      <AppTopbar heading={heading} onToggleMobileTree={() => setMobileTreeOpen((open) => !open)} />
-      {view === 'catalogue' && <CataloguePage country={selectedCountry} year={selectedYear} stats={stats} connection={connection} onOwnershipChanged={handleOwnershipChanged} />}
-      {view === 'collection' && <div className="page-content"><CollectionPage /></div>}
-      {view === 'management' && <div className="page-content"><ManagementPage onBack={() => setView('catalogue')} /></div>}
+      <AppTopbar heading={heading} showAddCollection={view === 'collection'} onAddCollection={() => setCollectionModalOpen(true)} onToggleMobileTree={() => setMobileTreeOpen((open) => !open)} />
+      {view === 'catalogue' && <CataloguePage country={selectedCountry} year={selectedYear} stats={stats} connection={connection} onManageCatalog={() => setView('management')} onOwnershipChanged={handleOwnershipChanged} onStampValuesChanged={refreshCollectionStats} />}
+      {view === 'collection' && <div className="page-content"><CollectionPage modalOpen={collectionModalOpen} onModalOpenChange={setCollectionModalOpen} onStatsChange={setCollectionStats} /></div>}
+      {view === 'management' && <div className="page-content"><ManagementPage onBack={() => setView('catalogue')} onStampValuesChanged={refreshCollectionStats} /></div>}
       {view === 'imports' && <div className="page-content"><ImportsPage onManage={() => setView('management')} /></div>}
     </main>
   </div>;

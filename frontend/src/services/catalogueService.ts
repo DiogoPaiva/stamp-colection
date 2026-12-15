@@ -5,6 +5,12 @@ import { requestJson } from './httpClient';
 export type EditableStamp = Stamp & {
   denomination: string | number | null;
   currency_code: string | null;
+  catalogue_value: string | number | null;
+  catalogue_value_source: string | null;
+  catalogue_value_year: number | null;
+  collector_value: string | number | null;
+  collector_value_source: string | null;
+  collector_value_year: number | null;
   surcharge: string | number | null;
   colour_description: string | null;
   printing_process: string | null;

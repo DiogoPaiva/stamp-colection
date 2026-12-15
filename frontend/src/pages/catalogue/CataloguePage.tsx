@@ -10,9 +10,9 @@ import { titlePt } from '../../utils/titlePt';
 import type { ApiConnectionState } from '../../types/app';
 import type { CatalogueStats, Country, Stamp } from '../../types/catalogue';
 
-type Props = { country: Country | null; year: number | null; stats: CatalogueStats | null; connection: ApiConnectionState; onOwnershipChanged: (newlyOwned: boolean) => void };
+type Props = { country: Country | null; year: number | null; stats: CatalogueStats | null; connection: ApiConnectionState; onManageCatalog: () => void; onOwnershipChanged: (newlyOwned: boolean) => void; onStampValuesChanged: () => void };
 
-export default function CataloguePage({ country, year, stats, connection, onOwnershipChanged }: Props) {
+export default function CataloguePage({ country, year, stats, connection, onManageCatalog, onOwnershipChanged, onStampValuesChanged }: Props) {
   const [stamps, setStamps] = useState<Stamp[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -33,8 +33,18 @@ export default function CataloguePage({ country, year, stats, connection, onOwne
     if (search.trim()) params.set('q', search.trim());
     setError('');
     getCatalogueStamps(params, controller.signal)
-      .then((payload) => { setStamps(payload.data); setTotal(payload.meta.total); })
-      .catch((cause: unknown) => { if (cause instanceof DOMException && cause.name === 'AbortError') return; setError(cause instanceof Error ? cause.message : 'Não foi possível carregar os selos.'); });
+      .then((payload) => {
+        const rows = Array.isArray(payload?.data) ? payload.data : [];
+        const total = payload?.meta && typeof payload.meta.total === 'number' ? payload.meta.total : rows.length;
+        setStamps(rows);
+        setTotal(total);
+      })
+      .catch((cause: unknown) => {
+        if (cause instanceof DOMException && cause.name === 'AbortError') return;
+        setStamps([]);
+        setTotal(0);
+        setError(cause instanceof Error ? cause.message : 'Não foi possível carregar os selos.');
+      });
     return () => controller.abort();
   }, [country, year, page, pageSize, search, refreshVersion]);
 
@@ -47,8 +57,8 @@ export default function CataloguePage({ country, year, stats, connection, onOwne
 
   const issues = useMemo(() => {
     const groups = new Map<number, { id: number; title: string; stamps: Stamp[] }>();
-    stamps.forEach((stamp) => {
-      if (!groups.has(stamp.issue_id)) groups.set(stamp.issue_id, { id: stamp.issue_id, title: titlePt(stamp.issue_title), stamps: [] });
+    (Array.isArray(stamps) ? stamps : []).forEach((stamp) => {
+      if (!groups.has(stamp.issue_id)) groups.set(stamp.issue_id, { id: stamp.issue_id, title: stamp.issue_title_pt || titlePt(stamp.issue_title), stamps: [] });
       groups.get(stamp.issue_id)!.stamps.push(stamp);
     });
     return Array.from(groups.values());
@@ -61,7 +71,7 @@ export default function CataloguePage({ country, year, stats, connection, onOwne
       owned_quantity: item.owned_quantity + quantity,
       owned_condition: item.owned_condition ? `${item.owned_condition}, ${condition}` : condition,
     } : item));
-    if (newlyOwned) onOwnershipChanged(true);
+    onOwnershipChanged(newlyOwned);
   }
 
   async function handleEdit(stamp: Stamp) {
@@ -78,7 +88,7 @@ export default function CataloguePage({ country, year, stats, connection, onOwne
   }
 
   return <div className="page-content browser-page">
-    <section className="welcome-row browser-welcome"><div><p className="eyebrow">CATÁLOGO FILATÉLICO</p><h1>{country?.flag} {country?.name ?? 'Portugal e antigos territórios'}</h1><p className="welcome-copy">Emissões organizadas por anuidades filatélicas.</p></div><div className="browser-total"><strong>{stats?.stamp_count.toLocaleString('pt-PT') ?? '—'}</strong><span>selos catalogados</span></div></section>
+    <section className="welcome-row browser-welcome"><div><p className="eyebrow">CATÁLOGO FILATÉLICO</p><h1>{country?.flag} {country?.name ?? 'Portugal e antigos territórios'}</h1><p className="welcome-copy">Emissões organizadas por anuidades filatélicas.</p></div><div className="browser-welcome-actions"><div className="browser-total"><strong>{stats?.stamp_count.toLocaleString('pt-PT') ?? '—'}</strong><span>selos catalogados</span></div><button className="secondary-button catalogue-manage-button" type="button" onClick={onManageCatalog}><Icon name="edit" />Gerir catálogo</button></div></section>
     <CatalogueStatsCards stats={stats} />
     <section className="catalogue-section">
       <div className="section-heading browse-heading"><div><p className="eyebrow">ANUIDADES FILATÉLICAS</p><h2>{year ?? 'Selecione um ano'}</h2><p>{country ? `${country.flag} ${country.name} · ${year ? `${total.toLocaleString('pt-PT')} selos` : 'Escolha um ano na árvore'}` : 'Selecione um país e uma anuidade na árvore lateral.'}</p></div>
@@ -93,6 +103,6 @@ export default function CataloguePage({ country, year, stats, connection, onOwne
     <footer className="page-footer"><span>Arquivo Filatélico</span><span>Dados com proveniência · catálogo em revisão</span><span>Ambiente local</span></footer>
     <StampLightbox stamp={previewStamp} onClose={() => setPreviewStamp(null)} />
     {editLoading && <div className="modal-backdrop" role="presentation"><div className="record-form edit-modal" role="status">A carregar os dados do selo…</div></div>}
-    {editingStamp && <StampEditModal stamp={editingStamp} onClose={() => setEditingStamp(null)} onSaved={() => { setEditingStamp(null); setRefreshVersion((version) => version + 1); }} />}
+    {editingStamp && <StampEditModal stamp={editingStamp} onClose={() => setEditingStamp(null)} onSaved={() => { setEditingStamp(null); setRefreshVersion((version) => version + 1); onStampValuesChanged(); }} />}
   </div>;
 }

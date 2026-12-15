@@ -3,6 +3,7 @@ import Icon from '../ui/Icon';
 import type { CollectionFormValues, CollectionStamp } from '../../types/collection';
 
 type Props = {
+  open: boolean;
   editing: boolean;
   form: CollectionFormValues;
   options: CollectionStamp[];
@@ -15,10 +16,11 @@ type Props = {
   label: (stamp?: CollectionStamp) => string;
 };
 
-export default function CollectionEntryForm({ editing, form, options, stampSearch, busy, onChange, onSearch, onSubmit, onCancel, label }: Props) {
+export default function CollectionEntryForm({ open, editing, form, options, stampSearch, busy, onChange, onSearch, onSubmit, onCancel, label }: Props) {
+  if (!open) return null;
   return <>
-    {editing && <div className="collection-modal-backdrop" onMouseDown={onCancel} />}
-    <form className={`collection-form ${editing ? 'collection-edit-modal' : ''}`} onSubmit={onSubmit}>
+    <div className="collection-modal-backdrop" onMouseDown={onCancel} />
+    <form className="collection-form collection-edit-modal" onSubmit={onSubmit}>
       <div className="section-title"><div><h2>{editing ? 'Editar registo' : 'Adicionar à coleção'}</h2><p>Os dados podem ser ajustados manualmente a qualquer momento.</p></div>{editing && <button className="icon-button modal-close" type="button" onClick={onCancel} aria-label="Fechar edição"><Icon name="close" /></button>}</div>
       <label className="stamp-picker">Pesquisar selo<input value={stampSearch} onChange={(event) => onSearch(event.target.value)} placeholder="Nome, valor facial ou ano" /><select required value={form.stamp_id} onChange={(event) => onChange({ stamp_id: event.target.value })}><option value="">Selecionar selo ({options.length} opções)</option>{options.map((stamp) => <option key={stamp.id} value={stamp.id}>{label(stamp)}</option>)}</select></label>
       <label>Estado<select value={form.entry_status} onChange={(event) => onChange({ entry_status: event.target.value as CollectionFormValues['entry_status'] })}><option value="owned">Possuído</option><option value="wanted">À procura</option></select></label>
