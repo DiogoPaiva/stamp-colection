@@ -7,6 +7,7 @@ import ImportCandidateCard from '../../components/imports/ImportCandidateCard';
 import ImportMappingPanel from '../../components/imports/ImportMappingPanel';
 import PageSizeSelect from '../../components/ui/PageSizeSelect';
 import PaginationControls from '../../components/ui/PaginationControls';
+import LoadingState from '../../components/ui/LoadingState';
 
 type Batch = ImportBatch;
 type Candidate = ImportCandidate;
@@ -25,38 +26,62 @@ export default function ImportsPage({ onManage }: { onManage: () => void }) {
   const [territoryIds, setTerritoryIds] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [batchesLoading, setBatchesLoading] = useState(true);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [busyRecord, setBusyRecord] = useState<number | null>(null);
 
-  async function loadBatches() {
+  async function loadBatches(signal?: AbortSignal) {
     const parameters = new URLSearchParams({ page: String(batchPage), per_page: String(batchPageSize) });
-    const [batchResult, adminResult, territoryResult] = await Promise.all([
-      listImportBatches(parameters),
-      listCatalogueResource<{ id: number; code: string; name: string }>('administrations', new URLSearchParams({ per_page: '250' })),
-      listCatalogueResource<{ id: number; canonical_name: string }>('territories', new URLSearchParams({ per_page: '250' })),
-    ]);
-    setBatches(batchResult.data);
-    setBatchTotal(batchResult.meta.total);
-    setAdministrations(adminResult.data);
-    setTerritories(territoryResult.data);
-    if (selectedId === null && batchResult.data.length) setSelectedId(batchResult.data[0].id);
+    setBatchesLoading(true);
+    try {
+      const [batchResult, adminResult, territoryResult] = await Promise.all([
+        listImportBatches(parameters, signal),
+        listCatalogueResource<{ id: number; code: string; name: string }>('administrations', new URLSearchParams({ per_page: '250' }), signal),
+        listCatalogueResource<{ id: number; canonical_name: string }>('territories', new URLSearchParams({ per_page: '250' }), signal),
+      ]);
+      if (signal?.aborted) return;
+      setBatches(batchResult.data);
+      setBatchTotal(batchResult.meta.total);
+      setAdministrations(adminResult.data);
+      setTerritories(territoryResult.data);
+      if (batchResult.data.length) setSelectedId((current) => current ?? batchResult.data[0].id);
+    } finally {
+      if (!signal?.aborted) setBatchesLoading(false);
+    }
   }
 
-  async function loadDetail(id: number) {
+  async function loadDetail(id: number, signal?: AbortSignal) {
     const parameters = new URLSearchParams({ records_page: String(detailPage), records_per_page: String(detailPageSize) });
-    const result = await getImportBatch(id, parameters);
-    setDetail(result.data);
+    setDetailLoading(true);
+    try {
+      const result = await getImportBatch(id, parameters, signal);
+      if (!signal?.aborted) setDetail(result.data);
+    } finally {
+      if (!signal?.aborted) setDetailLoading(false);
+    }
   }
 
   useEffect(() => {
-    loadBatches().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Erro ao carregar importações.'));
+    const controller = new AbortController();
+    setError('');
+    loadBatches(controller.signal).catch((cause: unknown) => {
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Erro ao carregar importações.');
+    });
+    return () => controller.abort();
   }, [batchPage, batchPageSize]);
 
   useEffect(() => {
+    const controller = new AbortController();
     if (selectedId === null) {
       setDetail(null);
-      return;
+      setDetailLoading(false);
+      return () => controller.abort();
     }
-    loadDetail(selectedId).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Erro ao carregar o lote.'));
+    setError('');
+    loadDetail(selectedId, controller.signal).catch((cause: unknown) => {
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Erro ao carregar o lote.');
+    });
+    return () => controller.abort();
   }, [selectedId, detailPage, detailPageSize]);
 
   async function applyRecord(record: Candidate) {
@@ -108,10 +133,12 @@ export default function ImportsPage({ onManage }: { onManage: () => void }) {
       {notice && <div className="notice success-notice" role="status">{notice}</div>}
 
       <div className="import-layout">
-        <ImportBatchList batches={batches} selectedId={selectedId} total={batchTotal} page={batchPage} pageSize={batchPageSize} onSelect={(id) => { setSelectedId(id); setDetailPage(1); }} onPageChange={setBatchPage} onPageSizeChange={(size) => { setBatchPageSize(size); setBatchPage(1); }} />
+        {batchesLoading
+          ? <section className="records-panel batch-panel"><LoadingState label="A carregar lotes…" /></section>
+          : <ImportBatchList batches={batches} selectedId={selectedId} total={batchTotal} page={batchPage} pageSize={batchPageSize} onSelect={(id) => { setSelectedId(id); setDetailPage(1); }} onPageChange={setBatchPage} onPageSizeChange={(size) => { setBatchPageSize(size); setBatchPage(1); }} />}
 
         <section className="records-panel import-detail-panel">
-          {!detail ? <div className="manager-empty"><h3>Seleccione um lote</h3></div> : <>
+          {detailLoading ? <LoadingState label="A carregar registos do lote…" /> : !detail ? <div className="manager-empty"><h3>Seleccione um lote</h3></div> : <>
             <div className="records-toolbar"><div><p className="eyebrow">LOTE #{detail.batch.id} · {detail.batch.batch_status.toLocaleUpperCase('pt-PT')}</p><h2>{detail.batch.source_title}</h2><a className="source-link" href={detail.batch.source_url} target="_blank" rel="noreferrer">Abrir página de origem ↗</a></div><div className="batch-detail-controls"><span className="status-pill">{detail.records_meta.total.toLocaleString('pt-PT')} registos</span><PageSizeSelect value={detailPageSize} onChange={(size) => { setDetailPageSize(size); setDetailPage(1); }} /></div></div>
             <div className="import-source-note"><strong>Direitos e uso</strong><span>{detail.batch.licence_name ?? 'Licença não declarada'}{detail.batch.usage_notes ? ` · ${detail.batch.usage_notes}` : ''}</span></div>
             <ImportMappingPanel administrations={administrations} territories={territories} administrationId={administrationId} territoryIds={territoryIds} onAdministrationChange={setAdministrationId} onTerritoryChange={setTerritoryIds} onManage={onManage} />

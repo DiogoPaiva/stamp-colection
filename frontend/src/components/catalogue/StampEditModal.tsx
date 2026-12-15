@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import Icon from '../ui/Icon';
+import LoadingSpinner from '../ui/LoadingSpinner';
 import { saveCatalogueResource } from '../../services/managementService';
 import type { EditableStamp } from '../../services/catalogueService';
 
@@ -63,7 +64,7 @@ export default function StampEditModal({ stamp, onClose, onSaved }: Props) {
         <label className="field-label full-field">Notas técnicas<textarea rows={3} value={String(field('technical_notes'))} onChange={(event) => setField('technical_notes', event.target.value)} /></label>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="form-actions"><button className="secondary-button" type="button" onClick={onClose}>Cancelar</button><button className="primary-button" type="submit" disabled={busy}>{busy ? 'A guardar…' : 'Guardar alterações'}</button></div>
+      <div className="form-actions"><button className="secondary-button" type="button" onClick={onClose}>Cancelar</button><button className="primary-button" type="submit" disabled={busy}>{busy && <LoadingSpinner size="small" />}{busy ? 'A guardar…' : 'Guardar alterações'}</button></div>
     </form>
   </div>;
 }

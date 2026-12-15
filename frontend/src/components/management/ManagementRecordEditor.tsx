@@ -1,5 +1,6 @@
 import type { FormEventHandler } from 'react';
 import Icon from '../ui/Icon';
+import LoadingSpinner from '../ui/LoadingSpinner';
 import { titlePt } from '../../utils/titlePt';
 import type { EntityKind, EntityRecord, FormValue, FormValues, ManagementSection, TerritoryLink } from '../../types/management';
 
@@ -101,7 +102,7 @@ export default function ManagementRecordEditor({ kind, form, editingId, currentS
             {issues.length === 0 && <p className="inline-hint">Crie primeiro uma emissão.</p>}
           </>}
 
-          <div className="form-actions"><button className="secondary-button" type="button" onClick={onCancel}>Cancelar</button><button className="primary-button" type="submit" disabled={busy}>{busy ? 'A guardar…' : 'Guardar registo'}</button></div>
+          <div className="form-actions"><button className="secondary-button" type="button" onClick={onCancel}>Cancelar</button><button className="primary-button" type="submit" disabled={busy}>{busy && <LoadingSpinner size="small" />}{busy ? 'A guardar…' : 'Guardar registo'}</button></div>
         </form>
         </div>
   );

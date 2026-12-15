@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import Icon from '../ui/Icon';
+import LoadingSpinner from '../ui/LoadingSpinner';
 import type { ApiConnectionState } from '../../types/app';
 import type { Country } from '../../types/catalogue';
 
@@ -101,6 +102,6 @@ export default function CountryTree({ countries, selectedKey, selectedYear, expa
       </div>
     </section>;
     })}</div>
-    <div className="sidebar-bottom"><span className={`connection-dot ${connection}`} /><div><strong>{connection === 'connected' ? 'Base de dados ligada' : connection === 'loading' ? 'A ligar à base de dados' : 'API indisponível'}</strong><small>AMBIENTE LOCAL</small></div></div>
+    <div className="sidebar-bottom"><span className={`connection-dot ${connection}`} />{connection === 'loading' && <LoadingSpinner size="small" />}<div><strong>{connection === 'connected' ? 'Base de dados ligada' : connection === 'loading' ? 'A ligar à base de dados' : 'API indisponível'}</strong><small>AMBIENTE LOCAL</small></div></div>
   </section>;
 }

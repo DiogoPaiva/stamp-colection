@@ -1,5 +1,6 @@
 import type { FormEventHandler } from 'react';
 import Icon from '../ui/Icon';
+import LoadingSpinner from '../ui/LoadingSpinner';
 import type { CollectionFormValues, CollectionStamp } from '../../types/collection';
 
 type Props = {
@@ -28,7 +29,7 @@ export default function CollectionEntryForm({ open, editing, form, options, stam
       <label>Conservação<input list="stamp-condition-options" value={form.item_condition} onChange={(event) => onChange({ item_condition: event.target.value })} placeholder="Ex.: Usado, MH, MNH" /><datalist id="stamp-condition-options"><option value="Usado" /><option value="Com charneira" /><option value="Sem charneira" /><option value="MNH - novo, goma intacta, sem charneira" /><option value="MH - novo, com charneira" /><option value="MNG - novo, sem goma" /><option value="H - novo, com charneira" /><option value="Sem goma" /></datalist></label>
       <label>Data de aquisição<input type="date" value={form.acquired_on} onChange={(event) => onChange({ acquired_on: event.target.value })} /></label>
       <label className="wide-field">Notas<textarea rows={2} value={form.notes} onChange={(event) => onChange({ notes: event.target.value })} /></label>
-      <div className="form-actions"><button className="button-primary" disabled={busy || options.length === 0}>{busy ? 'A guardar…' : editing ? 'Guardar alterações' : 'Adicionar registo'}</button>{editing && <button type="button" className="button-secondary" onClick={onCancel}>Cancelar</button>}</div>
+      <div className="form-actions"><button className="button-primary" disabled={busy || options.length === 0}>{busy && <LoadingSpinner size="small" />}{busy ? 'A guardar…' : editing ? 'Guardar alterações' : 'Adicionar registo'}</button>{editing && <button type="button" className="button-secondary" onClick={onCancel}>Cancelar</button>}</div>
     </form>
   </>;
 }

@@ -1,0 +1,17 @@
+.system-feedback-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: #1d2022b8; backdrop-filter: blur(3px); }
+.system-feedback-dialog { width: min(100%, 430px); padding: 29px; border: 1px solid #e8e8e6; border-radius: 12px; background: #fff; box-shadow: 0 20px 70px #11182740; }
+.system-feedback-icon { display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: 19px; border-radius: 50%; background: #f5e9e6; color: #9a5147; font-size: 21px; font-weight: 700; }
+.system-feedback-dialog .eyebrow { margin-bottom: 7px; }
+.system-feedback-dialog h2 { margin: 0; color: #292c2e; font-size: 20px; letter-spacing: -.4px; }
+.system-feedback-dialog>p:last-of-type { margin: 10px 0 0; color: #707678; font-size: 13px; line-height: 1.65; }
+.system-feedback-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+.system-feedback-dismiss { border: 1px solid #e1e2e0; border-radius: 7px; padding: 10px 14px; background: #fff; color: #5c6264; font-size: 11px; font-weight: 600; }
+.system-feedback-toast { position: fixed; z-index: 110; top: 18px; right: 18px; display: flex; align-items: flex-start; gap: 16px; width: min(390px, calc(100vw - 36px)); padding: 15px 16px; border: 1px solid #dfe6df; border-left: 4px solid #568061; border-radius: 9px; background: #fff; box-shadow: 0 8px 28px #2023261a; }
+.system-feedback-toast>div { display: grid; gap: 4px; }
+.system-feedback-toast strong { color: #34383a; font-size: 12px; }
+.system-feedback-toast span { color: #777d7f; font-size: 11px; line-height: 1.5; }
+.system-feedback-toast button { margin-left: auto; border: 0; background: transparent; color: #777d7f; font-size: 20px; line-height: 1; }
+.system-feedback-toast.warning { border-color: #eee5cf; border-left-color: #b28a37; }
+.system-feedback-toast.info { border-color: #dce5eb; border-left-color: #64839a; }
+.system-feedback-toast.error { border-color: #edddda; border-left-color: #a65c52; }
+@media (max-width: 480px) { .system-feedback-dialog { padding: 23px; } .system-feedback-actions { flex-direction: column-reverse; } .system-feedback-actions button { width: 100%; } }

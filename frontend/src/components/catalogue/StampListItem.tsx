@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Icon from '../ui/Icon';
+import LoadingSpinner from '../ui/LoadingSpinner';
 import { addCollectionEntry } from '../../services/collectionService';
 import { formatFaceValue } from '../../utils/faceValue';
 import { titlePt } from '../../utils/titlePt';
@@ -73,7 +74,7 @@ export default function StampListItem({ stamp, issueTitle, onPreview, onEdit, on
         {formOpen && <form className="stamp-quick-add" onSubmit={(event) => void save(event)}>
           <label>Estado<select value={condition} onChange={(event) => setCondition(event.target.value)}><option>Usado</option><option>Com charneira</option><option>Sem charneira</option><option>MNH — novo, sem charneira</option><option>MH — novo, com charneira</option><option>MNG — novo, sem goma</option></select></label>
           <label>Quantidade<input type="number" min="1" max="65535" value={quantity} onChange={(event) => setQuantity(Math.max(1, Number(event.target.value)))} /></label>
-          <button type="submit" disabled={busy}>{busy ? 'A guardar…' : 'Guardar'}</button>
+          <button type="submit" disabled={busy}>{busy && <LoadingSpinner size="small" />}{busy ? 'A guardar…' : 'Guardar'}</button>
         </form>}
       </div>
       {message && <small className={message.error ? 'quick-add-message is-error' : 'quick-add-message'} role="status">{message.text}</small>}

@@ -2,16 +2,16 @@ import { requestJson } from './httpClient';
 import type { PageResult } from '../types/api';
 import type { CollectionApiRow, CollectionStats, CollectionStamp } from '../types/collection';
 
-export function getCollection(params: URLSearchParams): Promise<PageResult<CollectionApiRow>> {
-  return requestJson(`/api/v1/collection?${params}`);
+export function getCollection(params: URLSearchParams, signal?: AbortSignal): Promise<PageResult<CollectionApiRow>> {
+  return requestJson(`/api/v1/collection?${params}`, { signal });
 }
 
-export function getStampList(params: URLSearchParams): Promise<PageResult<CollectionStamp>> {
-  return requestJson(`/api/v1/stamps?${params}`);
+export function getStampList(params: URLSearchParams, signal?: AbortSignal): Promise<PageResult<CollectionStamp>> {
+  return requestJson(`/api/v1/stamps?${params}`, { signal });
 }
 
-export function getCollectionStats(): Promise<{ data: CollectionStats }> {
-  return requestJson('/api/v1/collection/stats');
+export function getCollectionStats(signal?: AbortSignal): Promise<{ data: CollectionStats }> {
+  return requestJson('/api/v1/collection/stats', { signal });
 }
 
 export function addCollectionEntry(body: unknown): Promise<{ data: { id: number } }> {
