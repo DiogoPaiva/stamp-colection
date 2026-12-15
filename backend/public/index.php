@@ -33,6 +33,23 @@ try {
         respond(['data' => ['status' => 'ok', 'database' => 'connected']]);
     }
 
+    if ($path === '/api/v1/collection/stats' && $method === 'GET') {
+        $stats = $pdo->query("SELECT
+            COUNT(DISTINCT CASE WHEN entry_status = 'owned' THEN stamp_id END) AS owned_count,
+            COALESCE(SUM(CASE WHEN entry_status = 'owned' THEN quantity ELSE 0 END), 0) AS owned_quantity,
+            COUNT(DISTINCT CASE WHEN entry_status = 'wanted' THEN stamp_id END) AS wanted_count,
+            SUM(CASE WHEN ce.entry_status = 'owned' THEN ce.quantity * s.collector_value END) AS collector_value,
+            COUNT(DISTINCT CASE WHEN ce.entry_status = 'owned' AND s.collector_value IS NOT NULL THEN ce.stamp_id END) AS collector_valued_count,
+            SUM(CASE WHEN ce.entry_status = 'owned' THEN ce.quantity * s.catalogue_value END) AS catalogue_value,
+            COUNT(DISTINCT CASE WHEN ce.entry_status = 'owned' AND s.catalogue_value IS NOT NULL THEN ce.stamp_id END) AS catalogue_valued_count
+            FROM collection_entry ce
+            INNER JOIN stamp s ON s.id = ce.stamp_id")->fetch();
+        foreach (['owned_count', 'owned_quantity', 'wanted_count', 'collector_valued_count', 'catalogue_valued_count'] as $key) {
+            $stats[$key] = (int) $stats[$key];
+        }
+        respond(['data' => $stats]);
+    }
+
     if ($path === '/api/v1/catalogue/stats' && $method === 'GET') {
         $stats = $pdo->query("SELECT
             (SELECT COUNT(*) FROM issue) AS issue_count,

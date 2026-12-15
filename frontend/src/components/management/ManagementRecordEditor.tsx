@@ -56,6 +56,7 @@ export default function ManagementRecordEditor({ kind, form, editingId, currentS
             <div className="form-grid two-columns">
               <label className="field-label full-field">Administração postal<select required value={field('postal_administration_id')} onChange={(event) => setValue('postal_administration_id', event.target.value)}><option value="">Seleccionar administração</option>{administrations.map((item) => <option key={item.id} value={item.id}>{text(item.name)} ({text(item.code)})</option>)}</select></label>
               <label className="field-label full-field">Designação da emissão<input required maxLength={240} value={field('title')} onChange={(event) => setValue('title', event.target.value)} /></label>
+              <label className="field-label full-field">Título em português<input maxLength={240} value={field('title_pt')} onChange={(event) => setValue('title_pt', event.target.value)} /></label>
               <label className="field-label">Ano<input type="number" min="1" max="9999" value={field('issue_year')} onChange={(event) => setValue('issue_year', event.target.value)} /></label>
               <label className="field-label">Data exacta<input type="date" value={field('issue_date')} onChange={(event) => setValue('issue_date', event.target.value)} /></label>
               <label className="field-label">Finalidade<input maxLength={240} value={field('purpose')} onChange={(event) => setValue('purpose', event.target.value)} /></label>
@@ -69,13 +70,21 @@ export default function ManagementRecordEditor({ kind, form, editingId, currentS
 
           {kind === 'stamps' && <>
             <div className="form-grid two-columns">
-              <label className="field-label full-field">Emissão<select required value={field('issue_id')} onChange={(event) => setValue('issue_id', event.target.value)}><option value="">Seleccionar emissão</option>{issues.map((item) => <option key={item.id} value={item.id}>{text(item.issue_year) || 'Ano desconhecido'} · {titlePt(text(item.title))}</option>)}</select></label>
+              <label className="field-label full-field">Emissão<select required value={field('issue_id')} onChange={(event) => setValue('issue_id', event.target.value)}><option value="">Seleccionar emissão</option>{issues.map((item) => <option key={item.id} value={item.id}>{text(item.issue_year) || 'Ano desconhecido'} · {text(item.title_pt) || titlePt(text(item.title))}</option>)}</select></label>
               <label className="field-label">Número de ordem<input required type="number" min="1" max="65535" value={field('sequence_no')} onChange={(event) => setValue('sequence_no', event.target.value)} /></label>
-              <label className="field-label">Designação de catálogo<input maxLength={200} value={field('catalogue_name')} onChange={(event) => setValue('catalogue_name', event.target.value)} /></label>
+              <label className="field-label">Nome original da fonte<input maxLength={200} value={field('catalogue_name')} onChange={(event) => setValue('catalogue_name', event.target.value)} /></label>
+              <label className="field-label">Título em português<input maxLength={200} value={field('catalogue_name_pt')} onChange={(event) => setValue('catalogue_name_pt', event.target.value)} /></label>
               <label className="field-label">Valor facial<input inputMode="decimal" value={field('denomination')} onChange={(event) => setValue('denomination', event.target.value)} /></label>
               <label className="field-label">Código da moeda<input maxLength={3} value={field('currency_code')} onChange={(event) => setValue('currency_code', event.target.value.toUpperCase())} placeholder="EUR, PTE…" /></label>
               <label className="field-label">Moeda original<input maxLength={100} value={field('currency_text')} onChange={(event) => setValue('currency_text', event.target.value)} placeholder="réis, escudos, centavos…" /></label>
               <label className="field-label">Texto facial<input maxLength={100} value={field('face_text')} onChange={(event) => setValue('face_text', event.target.value)} /></label>
+              <label className="field-label">Valor de catálogo (EUR)<input inputMode="decimal" value={field('catalogue_value')} onChange={(event) => setValue('catalogue_value', event.target.value)} /></label>
+              <label className="field-label">Fonte do catálogo<input maxLength={100} value={field('catalogue_value_source')} onChange={(event) => setValue('catalogue_value_source', event.target.value)} placeholder="Afinsa, Scott…" /></label>
+              <label className="field-label">Ano da avaliação de catálogo<input type="number" min="1" max="9999" value={field('catalogue_value_year')} onChange={(event) => setValue('catalogue_value_year', event.target.value)} /></label>
+              <label className="field-label">Valor de colecionador (EUR)<input inputMode="decimal" value={field('collector_value')} onChange={(event) => setValue('collector_value', event.target.value)} /></label>
+              <label className="field-label">Fonte do valor de colecionador<input maxLength={100} value={field('collector_value_source')} onChange={(event) => setValue('collector_value_source', event.target.value)} placeholder="eBay, OLX, avaliação manual…" /></label>
+              <label className="field-label">Ano da avaliação de colecionador<input type="number" min="1" max="9999" value={field('collector_value_year')} onChange={(event) => setValue('collector_value_year', event.target.value)} /></label>
+              <p className="inline-hint full-field">Introduza valores em EUR e registe a fonte e o ano. O valor de colecionador não é calculado automaticamente a partir do valor de catálogo.</p>
               <label className="field-label">Sobretaxa<input inputMode="decimal" value={field('surcharge')} onChange={(event) => setValue('surcharge', event.target.value)} /></label>
               <label className="field-label">Cor<input maxLength={200} value={field('colour_description')} onChange={(event) => setValue('colour_description', event.target.value)} /></label>
               <label className="field-label">Processo de impressão<input maxLength={160} value={field('printing_process')} onChange={(event) => setValue('printing_process', event.target.value)} /></label>

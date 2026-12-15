@@ -17,10 +17,12 @@ function blankForm(kind: EntityKind): FormValues {
   if (kind === 'administrations') return { code: '', name: '', start_year: '', end_year: '', notes: '', territory_links: [] };
   if (kind === 'issues') return {
     postal_administration_id: '', title: '', issue_year: '', issue_date: '', purpose: '',
+    title_pt: '',
     historical_notes: '', design_notes: '', record_status: 'draft', territory_ids: [],
   };
   return {
-    issue_id: '', sequence_no: '', catalogue_name: '', denomination: '', currency_code: '', currency_text: '', face_text: '',
+    issue_id: '', sequence_no: '', catalogue_name: '', catalogue_name_pt: '', denomination: '', currency_code: '', currency_text: '', face_text: '',
+    catalogue_value: '', catalogue_value_source: '', catalogue_value_year: '', collector_value: '', collector_value_source: '', collector_value_year: '',
     surcharge: '', colour_description: '', printing_process: '', perforation: '', width_mm: '', height_mm: '',
     designer: '', engraver: '', printer: '', quantity_issued: '', technical_notes: '', record_status: 'draft',
   };
@@ -30,7 +32,7 @@ function text(value: unknown): string {
   return value === null || value === undefined ? '' : String(value);
 }
 
-export default function ManagementPage({ onBack }: { onBack: () => void }) {
+export default function ManagementPage({ onBack, onStampValuesChanged }: { onBack: () => void; onStampValuesChanged: () => void }) {
   const [kind, setKind] = useState<EntityKind>('territories');
   const [collections, setCollections] = useState<Record<EntityKind, EntityRecord[]>>(emptyCollections);
   const [form, setForm] = useState<FormValues>(blankForm('territories'));
@@ -114,7 +116,7 @@ export default function ManagementPage({ onBack }: { onBack: () => void }) {
         values[key] = value.map(String);
       } else {
         const rawText = value === null ? '' : String(value);
-        values[key] = (kind === 'issues' && key === 'title') || (kind === 'stamps' && key === 'catalogue_name') ? titlePt(rawText) : rawText;
+        values[key] = rawText;
       }
     }
     setForm({ ...blankForm(kind), ...values });
@@ -138,6 +140,7 @@ export default function ManagementPage({ onBack }: { onBack: () => void }) {
     try {
       await saveCatalogueResource(kind, editingId, editingId === null ? 'POST' : 'PUT', form);
       await reload();
+      if (kind === 'stamps') onStampValuesChanged();
       setFormOpen(false);
       setEditingId(null);
       setNotice('Registo guardado.');
@@ -157,6 +160,7 @@ export default function ManagementPage({ onBack }: { onBack: () => void }) {
     try {
       await deleteCatalogueResource(kind, row.id);
       await reload();
+      if (kind === 'stamps') onStampValuesChanged();
       setNotice('Registo eliminado.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível eliminar o registo.');
@@ -180,9 +184,9 @@ export default function ManagementPage({ onBack }: { onBack: () => void }) {
     <div className="manager-page">
       <div className="manager-header">
         <div>
-          <button className="back-link" type="button" onClick={onBack}>← Voltar ao painel</button>
+          <button className="back-link" type="button" onClick={onBack}>← Voltar ao catálogo</button>
           <p className="eyebrow">CATÁLOGO · EDIÇÃO MANUAL</p>
-          <h1>Gestão do catálogo</h1>
+          <h1>Editar catálogo</h1>
           <p className="manager-intro">Edite os registos e as relações históricas do catálogo.</p>
         </div>
         <button className="primary-button" type="button" onClick={startCreate}><Icon name="plus" /> Novo {currentSection.singular}</button>

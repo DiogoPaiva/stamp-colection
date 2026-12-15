@@ -38,10 +38,12 @@ function fetchCollectionRows(PDO $pdo, ?string $status = null, ?int $limit = nul
     $limitSql = $limit === null ? '' : ' LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset);
     $statement = $pdo->prepare("SELECT ce.id, ce.stamp_id, ce.entry_status, ce.quantity, ce.item_condition,
                                 ce.acquired_on, ce.notes, ce.created_at, ce.updated_at,
-                                s.sequence_no, s.catalogue_name, s.denomination, s.currency_code, s.face_text,
+                                s.sequence_no, s.catalogue_name, s.catalogue_name_pt, s.denomination, s.currency_code, s.face_text,
                                 s.currency_text,
-                                i.id AS issue_id, i.title AS issue_title, i.issue_year,
+                                i.id AS issue_id, i.title AS issue_title, i.title_pt AS issue_title_pt, i.issue_year,
                                 pa.name AS administration_name,
+                                (SELECT im.id FROM image im WHERE im.stamp_id = s.id AND im.image_role = 'thumbnail' ORDER BY im.id LIMIT 1) AS image_id,
+                                (SELECT im.id FROM image im WHERE im.stamp_id = s.id ORDER BY CASE im.image_role WHEN 'thumbnail' THEN 0 ELSE 1 END, im.id LIMIT 1) AS any_image_id,
                                 GROUP_CONCAT(DISTINCT t.canonical_name ORDER BY t.canonical_name SEPARATOR ', ') AS territories
                          FROM collection_entry ce
                          INNER JOIN stamp s ON s.id = ce.stamp_id
@@ -59,6 +61,9 @@ function fetchCollectionRows(PDO $pdo, ?string $status = null, ?int $limit = nul
             $row[$key] = (int) $row[$key];
         }
         $row['issue_year'] = $row['issue_year'] === null ? null : (int) $row['issue_year'];
+        $imageId = (int) ($row['image_id'] ?? $row['any_image_id'] ?? 0);
+        $row['image_url'] = $imageId > 0 ? '/api/v1/images/' . $imageId : null;
+        unset($row['image_id'], $row['any_image_id']);
     }
     unset($row);
     return $rows;

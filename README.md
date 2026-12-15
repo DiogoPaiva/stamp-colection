@@ -48,6 +48,8 @@ As migrações ficam em `backend/migrations/` e devem ser aplicadas por ordem nu
 
 A migração 002 guarda a moeda original, a proveniência idempotente e uma estrutura para futuras cotações por catálogo, condição e edição.
 
+Os selos podem guardar um valor de catálogo e um valor de colecionador, ambos em EUR, com fonte e ano próprios. A migração `004_stamp_values.sql` acrescenta estes campos às bases existentes; instalações novas recebem-nos também no esquema inicial. Os totais da coleção multiplicam o valor conhecido pela quantidade possuída e indicam quantos selos têm cotação. Valores desconhecidos ficam vazios e não são estimados automaticamente como uma fração do catálogo.
+
 ## Capturar e importar o catálogo aberto
 
 A captura e as imagens estão em `storage/import/stampvault/`. Para atualizar a captura e preparar os grupos por emissão:

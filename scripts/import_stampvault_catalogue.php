@@ -178,7 +178,9 @@ while (($line = fgets($handle)) !== false) {
         $name = repairText(trim((string) ($f['title'] ?? $title)));
         $denomination = numberOrNull($f['denomination'] ?? null);
         $currency = repairText(trim((string) ($f['currency'] ?? '')));
-        $face = trim(($denomination !== null ? $denomination : (string) ($f['denomination'] ?? '')) . ' ' . $currency);
+        $face = $denomination !== null
+            ? $denomination
+            : trim((string) ($f['denomination'] ?? ''));
         [$width, $height] = dimensions(isset($f['size']) ? repairText((string) $f['size']) : null);
         $perforation = repairText(trim((string) ($f['perforation'] ?? '')));
         $description = repairText(trim((string) ($f['description'] ?? '')));

@@ -11,7 +11,7 @@ export function getStampList(params: URLSearchParams): Promise<PageResult<Collec
 }
 
 export function getCollectionStats(): Promise<{ data: CollectionStats }> {
-  return requestJson('/api/v1/catalogue/stats');
+  return requestJson('/api/v1/collection/stats');
 }
 
 export function addCollectionEntry(body: unknown): Promise<{ data: { id: number } }> {
