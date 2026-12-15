@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../../components/ui/Icon';
+import LoadingSpinner from '../../components/ui/LoadingSpinner';
+import LoadingState from '../../components/ui/LoadingState';
 import PaginationControls from '../../components/ui/PaginationControls';
 import CatalogueStatsCards from '../../components/catalogue/CatalogueStatsCards';
 import IssueGroup from '../../components/catalogue/IssueGroup';
@@ -19,34 +21,43 @@ export default function CataloguePage({ country, year, stats, connection, onMana
   const [pageSize, setPageSize] = useState(50);
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
   const [previewStamp, setPreviewStamp] = useState<Stamp | null>(null);
   const [editingStamp, setEditingStamp] = useState<EditableStamp | null>(null);
   const [editLoading, setEditLoading] = useState(false);
   const [refreshVersion, setRefreshVersion] = useState(0);
+  const editController = useRef<AbortController | null>(null);
 
   useEffect(() => { setPage(1); }, [country?.key, year]);
 
   useEffect(() => {
-    if (!country || year === null) { setStamps([]); setTotal(0); return; }
+    if (!country || year === null) { setStamps([]); setTotal(0); setIsLoading(false); return; }
     const controller = new AbortController();
     const params = new URLSearchParams({ territory_ids: country.territory_ids.join(','), year: String(year), page: String(page), per_page: String(pageSize) });
     if (search.trim()) params.set('q', search.trim());
     setError('');
+    setIsLoading(true);
     getCatalogueStamps(params, controller.signal)
       .then((payload) => {
+        if (controller.signal.aborted) return;
         const rows = Array.isArray(payload?.data) ? payload.data : [];
         const total = payload?.meta && typeof payload.meta.total === 'number' ? payload.meta.total : rows.length;
         setStamps(rows);
         setTotal(total);
       })
       .catch((cause: unknown) => {
-        if (cause instanceof DOMException && cause.name === 'AbortError') return;
+        if (controller.signal.aborted) return;
         setStamps([]);
         setTotal(0);
         setError(cause instanceof Error ? cause.message : 'Não foi possível carregar os selos.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
       });
     return () => controller.abort();
   }, [country, year, page, pageSize, search, refreshVersion]);
+
+  useEffect(() => () => editController.current?.abort(), []);
 
   useEffect(() => {
     if (!previewStamp) return;
@@ -75,15 +86,21 @@ export default function CataloguePage({ country, year, stats, connection, onMana
   }
 
   async function handleEdit(stamp: Stamp) {
+    editController.current?.abort();
+    const controller = new AbortController();
+    editController.current = controller;
     setEditLoading(true);
     setError('');
     try {
-      const payload = await getCatalogueStamp(stamp.id);
-      setEditingStamp(payload.data);
+      const payload = await getCatalogueStamp(stamp.id, controller.signal);
+      if (!controller.signal.aborted) setEditingStamp(payload.data);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível abrir o selo para edição.');
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Não foi possível abrir o selo para edição.');
     } finally {
-      setEditLoading(false);
+      if (!controller.signal.aborted) {
+        setEditLoading(false);
+        editController.current = null;
+      }
     }
   }
 
@@ -95,14 +112,16 @@ export default function CataloguePage({ country, year, stats, connection, onMana
         <label className="search-box browse-search"><Icon name="search" /><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Pesquisar selos nesta anuidade" aria-label="Pesquisar selos" /></label>
       </div>
       {connection === 'offline' || error ? <div className="empty-state"><div className="empty-art error-art"><Icon name="empty" /></div><h3>Não foi possível carregar o catálogo</h3><p>{error || 'Confirme que a API PHP e o serviço MariaDB estão ativos.'}</p><code>GET /api/v1/health</code></div>
-        : year === null ? <div className="empty-state"><div className="empty-art"><Icon name="empty" /></div><h3>Escolha uma anuidade</h3><p>Expanda um território na árvore à esquerda e selecione o ano das emissões.</p></div>
+        : connection === 'loading' && !country ? <LoadingState label="A carregar o catálogo…" />
+          : year === null ? <div className="empty-state"><div className="empty-art"><Icon name="empty" /></div><h3>Escolha uma anuidade</h3><p>Expanda um território na árvore à esquerda e selecione o ano das emissões.</p></div>
+            : isLoading ? <LoadingState label="A carregar selos…" />
           : stamps.length === 0 ? <div className="empty-state"><div className="empty-art"><Icon name="empty" /></div><h3>{search ? 'Não foram encontrados selos' : 'Esta anuidade não tem selos catalogados'}</h3><p>{search ? 'Altere os termos da pesquisa.' : 'Os registos da anuidade podem ser revistos na gestão do catálogo.'}</p></div>
             : <div className="year-issue-list">{issues.map((issue) => <IssueGroup key={issue.id} year={year} issue={issue} onPreview={setPreviewStamp} onEdit={(stamp) => void handleEdit(stamp)} onAdded={handleAdded} />)}</div>}
       {year !== null && <PaginationControls page={page} pageSize={pageSize} total={total} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />}
     </section>
     <footer className="page-footer"><span>Arquivo Filatélico</span><span>Dados com proveniência · catálogo em revisão</span><span>Ambiente local</span></footer>
     <StampLightbox stamp={previewStamp} onClose={() => setPreviewStamp(null)} />
-    {editLoading && <div className="modal-backdrop" role="presentation"><div className="record-form edit-modal" role="status">A carregar os dados do selo…</div></div>}
+    {editLoading && <div className="modal-backdrop" role="presentation"><div className="record-form edit-modal loading-modal" role="status" aria-busy="true"><LoadingSpinner /><span>A carregar os dados do selo…</span></div></div>}
     {editingStamp && <StampEditModal stamp={editingStamp} onClose={() => setEditingStamp(null)} onSaved={() => { setEditingStamp(null); setRefreshVersion((version) => version + 1); onStampValuesChanged(); }} />}
   </div>;
 }

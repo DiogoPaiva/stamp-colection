@@ -5,6 +5,8 @@ import CataloguePage from '../pages/catalogue/CataloguePage';
 import CollectionPage from '../pages/collection/CollectionPage';
 import ManagementPage from '../pages/management/ManagementPage';
 import ImportsPage from '../pages/imports/ImportsPage';
+import SystemFeedback from '../components/ui/SystemFeedback';
+import ApiLoadingIndicator from '../components/ui/ApiLoadingIndicator';
 import { getCatalogueStats, getCatalogueTree } from '../services/catalogueService';
 import { getCollectionStats } from '../services/collectionService';
 import type { AppView, ApiConnectionState } from '../types/app';
@@ -23,13 +25,17 @@ export default function App() {
   const [collectionModalOpen, setCollectionModalOpen] = useState(false);
   const [mobileTreeOpen, setMobileTreeOpen] = useState(false);
 
-  function refreshCollectionStats() {
-    getCollectionStats().then(({ data }) => setCollectionStats(data)).catch(() => setCollectionStats(null));
+  function refreshCollectionStats(signal?: AbortSignal) {
+    getCollectionStats(signal).then(({ data }) => setCollectionStats(data)).catch(() => {
+      if (!signal?.aborted) setCollectionStats(null);
+    });
   }
 
   useEffect(() => {
-    getCatalogueTree()
+    const controller = new AbortController();
+    getCatalogueTree(controller.signal)
       .then(({ data }) => {
+        if (controller.signal.aborted) return;
         setCountries(data);
         const initial = data.find((country) => country.name === 'Portugal') ?? data[0];
         if (initial) {
@@ -39,9 +45,16 @@ export default function App() {
         }
         setConnection('connected');
       })
-      .catch(() => setConnection('offline'));
-    getCatalogueStats().then(({ data }) => setStats(data)).catch(() => setStats(null));
-    refreshCollectionStats();
+      .catch(() => {
+        if (!controller.signal.aborted) setConnection('offline');
+      });
+    getCatalogueStats(controller.signal).then(({ data }) => {
+      if (!controller.signal.aborted) setStats(data);
+    }).catch(() => {
+      if (!controller.signal.aborted) setStats(null);
+    });
+    refreshCollectionStats(controller.signal);
+    return () => controller.abort();
   }, []);
 
   const selectedCountry = countries.find((country) => country.key === selectedKey) ?? null;
@@ -81,13 +94,17 @@ export default function App() {
     : ({ collection: 'A minha cole\u00e7\u00e3o', management: 'Cat\u00e1logo · Edi\u00e7\u00e3o', imports: 'Importa\u00e7\u00f5es' } as const)[view];
 
   return <div className="app-shell">
+    <SystemFeedback />
+    <ApiLoadingIndicator />
     <AppSidebar view={view} mobileOpen={mobileTreeOpen} countries={countries} selectedKey={selectedKey} selectedYear={selectedYear} expanded={expanded} collectionStats={collectionStats} connection={connection} onNavigate={(nextView) => { setView(nextView); setMobileTreeOpen(false); }} onToggleCountry={toggleCountry} onSelectYear={selectYear} />
     <main className="main-content" id="inicio">
       <AppTopbar heading={heading} showAddCollection={view === 'collection'} onAddCollection={() => setCollectionModalOpen(true)} onToggleMobileTree={() => setMobileTreeOpen((open) => !open)} />
-      {view === 'catalogue' && <CataloguePage country={selectedCountry} year={selectedYear} stats={stats} connection={connection} onManageCatalog={() => setView('management')} onOwnershipChanged={handleOwnershipChanged} onStampValuesChanged={refreshCollectionStats} />}
-      {view === 'collection' && <div className="page-content"><CollectionPage modalOpen={collectionModalOpen} onModalOpenChange={setCollectionModalOpen} onStatsChange={setCollectionStats} /></div>}
-      {view === 'management' && <div className="page-content"><ManagementPage onBack={() => setView('catalogue')} onStampValuesChanged={refreshCollectionStats} /></div>}
-      {view === 'imports' && <div className="page-content"><ImportsPage onManage={() => setView('management')} /></div>}
+      <div className="app-view-transition" key={view}>
+        {view === 'catalogue' && <CataloguePage country={selectedCountry} year={selectedYear} stats={stats} connection={connection} onManageCatalog={() => setView('management')} onOwnershipChanged={handleOwnershipChanged} onStampValuesChanged={refreshCollectionStats} />}
+        {view === 'collection' && <div className="page-content"><CollectionPage modalOpen={collectionModalOpen} onModalOpenChange={setCollectionModalOpen} onStatsChange={setCollectionStats} /></div>}
+        {view === 'management' && <div className="page-content"><ManagementPage onBack={() => setView('catalogue')} onStampValuesChanged={refreshCollectionStats} /></div>}
+        {view === 'imports' && <div className="page-content"><ImportsPage onManage={() => setView('management')} /></div>}
+      </div>
     </main>
   </div>;
 }

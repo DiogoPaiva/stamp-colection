@@ -31,6 +31,8 @@ Aplicação local para catalogar selos de Portugal e de antigos territórios ult
 
 Os componentes não fazem pedidos HTTP directamente; usam os serviços da sua área, que partilham o tratamento de respostas e erros em `services/httpClient.ts`.
 
+Os pedidos apresentam indicadores globais e locais de carregamento. As leituras iniciadas pelos efeitos das páginas usam `AbortController` para cancelar pedidos obsoletos quando os filtros mudam ou a página é desmontada; o cliente HTTP liberta sempre o estado global de atividade, incluindo em erros e cancelamentos.
+
 ## Requisitos
 
 - PHP 8.5 e MariaDB 10.11 (incluídos no XAMPP instalado).
@@ -64,24 +66,22 @@ O importador liga cada selo à respetiva emissão, guarda a proveniência e apon
 
 A licença das imagens deve ser mantida com a atribuição StampVault contributors e a referência CC BY 4.0. Os dados não incluem números de catálogo comerciais, tiragens ou valores de venda; não os inferimos.
 
-## Executar a aplicação
+## Executar a aplicação localmente
 
-1. Inicie o serviço MariaDB no XAMPP.
-2. Na raiz do projeto, arranque a API:
-
-   ```powershell
-   & 'C:\xampp\php\php.exe' -S 127.0.0.1:8000 -t backend/public backend/public/router.php
-   ```
-
-3. Noutro terminal:
+1. Inicie o MySQL no XAMPP.
+2. Na primeira utilização, confirme que `backend/config.local.php` existe (pode copiá-lo de `backend/config.local.example.php`) e configure as credenciais da base de dados. A base `stamps_collection` e as migrações numeradas em `backend/migrations/` também têm de estar aplicadas.
+3. Na pasta `frontend`, instale as dependências uma vez e inicie a aplicação completa:
 
    ```powershell
-   Set-Location frontend
    npm install
-   npm run dev
+   npm run local
    ```
 
-O frontend encaminha `/api` para a API local. `GET /api/v1/health` confirma a ligação. A compilação do frontend pode ser validada com `npm run build`.
+O comando inicia o servidor PHP local e o frontend Vite no endereço fixo `http://127.0.0.1:8888`. Se a porta 8888 estiver ocupada, o Vite apresenta um erro em vez de escolher outra porta. Não é necessário iniciar o Apache. Se preferir abrir a compilação de produção localmente, execute `npm run build` e depois `npm run preview`; este comando também inicia a API PHP e mantém o mesmo endereço. O executável PHP do XAMPP é detetado automaticamente em `C:\xampp\php\php.exe`; defina `XAMPP_PHP` se o XAMPP estiver instalado noutro caminho. O MySQL e a configuração da base de dados continuam a ser necessários para carregar os dados.
+
+O frontend encaminha `/api` para a API local. `GET /api/v1/health` confirma a ligação à base de dados. Os problemas de comunicação e operações concluídas são apresentados pelo sistema global de notificações; a janela de erro permite tentar novamente ao recarregar a página.
+
+Para obter os passos completos de instalação, configuração da base de dados, endereços dos serviços e resolução de problemas, consulte o [guia de execução local](docs/execucao-local.md).
 
 ## Paginação da API
 

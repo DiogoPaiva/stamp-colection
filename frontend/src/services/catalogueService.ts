@@ -23,23 +23,23 @@ export type EditableStamp = Stamp & {
 
 export type { PageResult } from '../types/api';
 
-export function getCatalogueTree(): Promise<{ data: Country[] }> {
-  return requestJson('/api/v1/catalogue/tree');
+export function getCatalogueTree(signal?: AbortSignal): Promise<{ data: Country[] }> {
+  return requestJson('/api/v1/catalogue/tree', { signal });
 }
 
-export function getCatalogueStats(): Promise<{ data: CatalogueStats }> {
-  return requestJson('/api/v1/catalogue/stats');
+export function getCatalogueStats(signal?: AbortSignal): Promise<{ data: CatalogueStats }> {
+  return requestJson('/api/v1/catalogue/stats', { signal });
 }
 
 export function getCatalogueStamps(params: URLSearchParams, signal?: AbortSignal): Promise<PageResult<Stamp>> {
   return requestJson(`/api/v1/catalogue/stamps?${params}`, { signal });
 }
 
-export function getCatalogueStamp(id: number): Promise<{ data: EditableStamp }> {
-  return requestJson(`/api/v1/stamps/${id}`);
+export function getCatalogueStamp(id: number, signal?: AbortSignal): Promise<{ data: EditableStamp }> {
+  return requestJson(`/api/v1/stamps/${id}`, { signal });
 }
 
-export function getStampOptions(params: URLSearchParams): Promise<PageResult<Record<string, unknown>>> {
-  return requestJson(`/api/v1/stamps?${params}`);
+export function getStampOptions(params: URLSearchParams, signal?: AbortSignal): Promise<PageResult<Record<string, unknown>>> {
+  return requestJson(`/api/v1/stamps?${params}`, { signal });
 }
 

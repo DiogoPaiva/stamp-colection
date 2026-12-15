@@ -1,8 +1,8 @@
 import type { PageResult } from '../types/api';
 import { requestJson } from './httpClient';
 
-export function listCatalogueResource<T>(resource: string, params: URLSearchParams): Promise<PageResult<T>> {
-  return requestJson(`/api/v1/${resource}?${params}`);
+export function listCatalogueResource<T>(resource: string, params: URLSearchParams, signal?: AbortSignal): Promise<PageResult<T>> {
+  return requestJson(`/api/v1/${resource}?${params}`, { signal });
 }
 
 export function saveCatalogueResource(resource: string, id: number | null, method: 'POST' | 'PUT', body: unknown): Promise<unknown> {

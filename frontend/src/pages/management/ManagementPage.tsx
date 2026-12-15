@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { titlePt } from '../../utils/titlePt';
 import Icon from '../../components/ui/Icon';
+import LoadingState from '../../components/ui/LoadingState';
 import { deleteCatalogueResource, listCatalogueResource, saveCatalogueResource } from '../../services/managementService';
 import ManagementRecordEditor from '../../components/management/ManagementRecordEditor';
 import ManagementRecordList from '../../components/management/ManagementRecordList';
@@ -42,29 +43,41 @@ export default function ManagementPage({ onBack, onStampValuesChanged }: { onBac
   const [listPage, setListPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [totalCount, setTotalCount] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  async function reload() {
+  async function reload(signal?: AbortSignal) {
     const makeParams = (resource: EntityKind) => {
       const params = new URLSearchParams({ page: String(resource === kind ? listPage : 1), per_page: String(resource === kind ? pageSize : 250) });
       if (resource === kind && search.trim()) params.set('q', search.trim());
       return params;
     };
     const [territories, administrations, issues, stamps] = await Promise.all([
-      listCatalogueResource<EntityRecord>('territories', makeParams('territories')),
-      listCatalogueResource<EntityRecord>('administrations', makeParams('administrations')),
-      listCatalogueResource<EntityRecord>('issues', makeParams('issues')),
-      listCatalogueResource<EntityRecord>('stamps', makeParams('stamps')),
+      listCatalogueResource<EntityRecord>('territories', makeParams('territories'), signal),
+      listCatalogueResource<EntityRecord>('administrations', makeParams('administrations'), signal),
+      listCatalogueResource<EntityRecord>('issues', makeParams('issues'), signal),
+      listCatalogueResource<EntityRecord>('stamps', makeParams('stamps'), signal),
     ]);
+    if (signal?.aborted) return;
     const totals = { territories: territories.meta.total, administrations: administrations.meta.total, issues: issues.meta.total, stamps: stamps.meta.total };
     setTotalCount(totals[kind]);
     setCollections({ territories: territories.data, administrations: administrations.data, issues: issues.data, stamps: stamps.data });
   }
 
   useEffect(() => {
-    reload().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Erro ao carregar registos.'));
+    const controller = new AbortController();
+    setIsLoading(true);
+    setError('');
+    reload(controller.signal)
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Erro ao carregar registos.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
+    return () => controller.abort();
   }, [kind, listPage, pageSize, search]);
 
   useEffect(() => { setListPage(1); }, [kind, search]);
@@ -139,6 +152,7 @@ export default function ManagementPage({ onBack, onStampValuesChanged }: { onBac
     setNotice('');
     try {
       await saveCatalogueResource(kind, editingId, editingId === null ? 'POST' : 'PUT', form);
+      setIsLoading(true);
       await reload();
       if (kind === 'stamps') onStampValuesChanged();
       setFormOpen(false);
@@ -147,6 +161,7 @@ export default function ManagementPage({ onBack, onStampValuesChanged }: { onBac
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível guardar o registo.');
     } finally {
+      setIsLoading(false);
       setBusy(false);
     }
   }
@@ -159,12 +174,14 @@ export default function ManagementPage({ onBack, onStampValuesChanged }: { onBac
     setNotice('');
     try {
       await deleteCatalogueResource(kind, row.id);
+      setIsLoading(true);
       await reload();
       if (kind === 'stamps') onStampValuesChanged();
       setNotice('Registo eliminado.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível eliminar o registo.');
     } finally {
+      setIsLoading(false);
       setBusy(false);
     }
   }
@@ -199,7 +216,7 @@ export default function ManagementPage({ onBack, onStampValuesChanged }: { onBac
 
       {formOpen && <ManagementRecordEditor kind={kind} form={form} editingId={editingId} currentSection={currentSection} territories={territories} administrations={administrations} issues={issues} field={field} setValue={setValue} updateLink={updateLink} onCancel={cancelForm} onSubmit={save} busy={busy} />}
 
-      <ManagementRecordList kind={kind} section={currentSection} rows={pageRows} total={totalCount} search={search} page={listPage} pageSize={pageSize} onSearch={setSearch} onPageChange={setListPage} onPageSizeChange={(size) => { setPageSize(size); setListPage(1); }} onEdit={startEdit} onDelete={remove} onCreate={startCreate} busy={busy} />
+      {isLoading ? <LoadingState label="A carregar registos do catálogo…" /> : <ManagementRecordList kind={kind} section={currentSection} rows={pageRows} total={totalCount} search={search} page={listPage} pageSize={pageSize} onSearch={setSearch} onPageChange={setListPage} onPageSizeChange={(size) => { setPageSize(size); setListPage(1); }} onEdit={startEdit} onDelete={remove} onCreate={startCreate} busy={busy} />}
       <p className="manager-footnote">Campos sem fonte conhecida podem ficar vazios. As relações históricas são registadas explicitamente.</p>
     </div>
   );
