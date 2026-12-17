@@ -72,6 +72,18 @@ A licença das imagens deve ser mantida com a atribuição StampVault contributo
 
 ## Executar a aplicação localmente
 
+### Com Docker
+
+Com o Docker instalado, na raiz do repositório:
+
+```bash
+docker compose up
+```
+
+Abra **http://127.0.0.1:8888**. São iniciados o MariaDB 10.11 (com as migrações 001 e 002 aplicadas automaticamente na primeira execução), a API PHP em `127.0.0.1:8000` e o frontend Vite. Não é necessário XAMPP, Node.js nem `config.local.php`. Os detalhes, incluindo a importação de dados, estão em [docs/execucao-local.md](docs/execucao-local.md#execução-com-docker).
+
+### Com XAMPP
+
 1. Inicie o MySQL no XAMPP.
 2. Na primeira utilização, confirme que `backend/config.local.php` existe (pode copiá-lo de `backend/config.local.example.php`) e configure as credenciais da base de dados. A base `stamps_collection` e as migrações numeradas em `backend/migrations/` também têm de estar aplicadas.
 3. Na pasta `frontend`, instale as dependências uma vez e inicie a aplicação completa:

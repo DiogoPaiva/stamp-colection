@@ -2,6 +2,68 @@
 
 Este guia explica como preparar e iniciar o catálogo localmente no Windows com XAMPP. O comando `npm run local` inicia o frontend e a API PHP; o MySQL do XAMPP continua a ser iniciado separadamente.
 
+Em alternativa, todo o ambiente (base de dados incluída) pode ser executado com Docker; consulte [Execução com Docker](#execução-com-docker).
+
+## Execução com Docker
+
+Requer apenas o Docker (Docker Desktop no Windows/macOS) com o Docker Compose. Não usa XAMPP, Node.js local nem `backend/config.local.php`: a API lê a ligação à base de dados das variáveis `DB_*` definidas em `docker-compose.yml`.
+
+| Serviço | Contentor | Endereço no anfitrião |
+| --- | --- | --- |
+| Site (Vite, com recarregamento automático) | `frontend` | `http://127.0.0.1:8888` |
+| API PHP 8.5 | `api` | `http://127.0.0.1:8000` |
+| MariaDB 10.11, base `stamps_collection` | `db` | `127.0.0.1:3307` (utilizador `stamps` / `stamps`, root `root`) |
+
+A porta do MariaDB no anfitrião é `3307` para não colidir com o MySQL do XAMPP. As portas `8000` e `8888` são as mesmas do arranque com `npm run local`, por isso não execute os dois modos ao mesmo tempo. Para alterar credenciais ou a porta da base de dados, copie `.env.example` para `.env` na raiz e edite os valores.
+
+### Iniciar e parar
+
+Na raiz do repositório:
+
+```bash
+docker compose up            # inicia tudo (Ctrl+C para parar)
+docker compose up -d         # ou em segundo plano
+docker compose down          # para e remove os contentores (os dados mantêm-se)
+```
+
+Na primeira execução, a imagem da API é construída, o frontend instala as dependências e o MariaDB cria a base `stamps_collection` aplicando `001_initial_schema.sql` e `002_catalogue_enrichment.sql`. As migrações só são aplicadas quando o volume da base de dados é criado; as seguintes têm de ser aplicadas manualmente (ver abaixo).
+
+O código de `backend/`, `frontend/` e `storage/` é montado nos contentores: as alterações têm efeito imediato, sem reconstruir imagens. Se `package.json` mudar, reinicie o serviço com `docker compose restart frontend`.
+
+Confirme a ligação em `http://127.0.0.1:8000/api/v1/health` (`status: ok`, `database: connected`).
+
+### Dados
+
+A base criada pelo Docker começa vazia. Para carregar dados:
+
+- **Importar um dump existente** (por exemplo exportado do XAMPP só com dados, ver o [guia de produção](deploy-producao.md)):
+
+  ```bash
+  docker compose exec -T db mariadb -uroot -proot stamps_collection < dump.sql
+  ```
+
+- **Importar o catálogo StampVault** a partir de `storage/import/stampvault/` (as imagens ficam acessíveis à API porque `storage/` está montado):
+
+  ```bash
+  docker compose exec api php scripts/import_stampvault_catalogue.php
+  ```
+
+- **Aplicar uma migração nova** numa base já criada:
+
+  ```bash
+  docker compose exec -T db mariadb -uroot -proot stamps_collection < backend/migrations/00X_nome.sql
+  ```
+
+Também é possível ligar uma ferramenta SQL (DBeaver, HeidiSQL, etc.) a `127.0.0.1:3307`.
+
+Para apagar a base de dados e recomeçar do zero (as migrações 001 e 002 voltam a ser aplicadas):
+
+```bash
+docker compose down -v
+```
+
+Este comando apaga definitivamente os dados do volume `db-data`.
+
 ## Endereços e serviços
 
 | Serviço | Endereço / localização | Como é iniciado |
