@@ -33,7 +33,7 @@ Confirme também:
 
 ## Configuração GitHub
 
-Crie o ambiente `production` em **Settings → Environments**. Configure required reviewers se quiser aprovação antes de cada deploy.
+O workflow usa o ambiente GitHub `DP_website_PROD`, onde devem estar os secrets e a variable listados abaixo. Se esse ambiente já existe neste repositório, não precisas de criar outro. O nome configurado em `environment:` no YAML tem de corresponder ao ambiente onde guardaste as credenciais. Configure required reviewers nesse ambiente se quiser aprovação antes de cada deploy.
 
 ### Secrets do ambiente
 
