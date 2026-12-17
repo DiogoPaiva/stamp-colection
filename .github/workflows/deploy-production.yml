@@ -18,7 +18,7 @@ jobs:
     name: Build and deploy to subdirectory
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: production
+    environment: DP_website_PROD
     if: github.ref == 'refs/heads/master'
     env:
       FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
@@ -62,7 +62,7 @@ jobs:
           set -euo pipefail
           for name in FTP_USERNAME FTP_PASSWORD PRODUCTION_HEALTH_URL; do
             if [[ -z "${!name:-}" ]]; then
-              echo "::error::$name is required in the production environment"
+              echo "::error::$name is required in the DP_website_PROD environment"
               exit 1
             fi
           done
