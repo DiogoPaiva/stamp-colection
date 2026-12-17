@@ -62,7 +62,7 @@ function fetchCollectionRows(PDO $pdo, ?string $status = null, ?int $limit = nul
         }
         $row['issue_year'] = $row['issue_year'] === null ? null : (int) $row['issue_year'];
         $imageId = (int) ($row['image_id'] ?? $row['any_image_id'] ?? 0);
-        $row['image_url'] = $imageId > 0 ? '/api/v1/images/' . $imageId : null;
+        $row['image_url'] = $imageId > 0 ? appUrl('/api/v1/images/' . $imageId) : null;
         unset($row['image_id'], $row['any_image_id']);
     }
     unset($row);

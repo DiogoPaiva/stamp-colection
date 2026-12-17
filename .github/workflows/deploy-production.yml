@@ -1,0 +1,102 @@
+name: Deploy stamps collection
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stamps-collection-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy to subdirectory
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    if: github.ref == 'refs/heads/master'
+    env:
+      FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+      FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+      PRODUCTION_HEALTH_URL: ${{ vars.PRODUCTION_HEALTH_URL }}
+
+    steps:
+      - name: Check out production branch
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # actions/checkout v6
+        with:
+          ref: master
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # actions/setup-node v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies and build frontend for subdirectory
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build -- --base=/stamps-collection/
+
+      - name: Assemble production files
+        env:
+          PACKAGE_DIR: ${{ runner.temp }}/production-package
+        run: |
+          set -euo pipefail
+          mkdir -p "$PACKAGE_DIR/backend/src" "$PACKAGE_DIR/backend/public"
+          cp -a frontend/dist/. "$PACKAGE_DIR/"
+          cp -a backend/src/. "$PACKAGE_DIR/backend/src/"
+          cp -a backend/public/. "$PACKAGE_DIR/backend/public/"
+          cp deploy/apache-subpath.htaccess "$PACKAGE_DIR/.htaccess"
+          test ! -e "$PACKAGE_DIR/backend/config.local.php"
+          grep -q 'src="/stamps-collection/' "$PACKAGE_DIR/index.html"
+
+      - name: Validate deployment configuration
+        run: |
+          set -euo pipefail
+          for name in FTP_USERNAME FTP_PASSWORD PRODUCTION_HEALTH_URL; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::$name is required in the production environment"
+              exit 1
+            fi
+          done
+          if [[ "$PRODUCTION_HEALTH_URL" != https://* ]]; then
+            echo "::error::PRODUCTION_HEALTH_URL must use HTTPS"
+            exit 1
+          fi
+
+      - name: Deploy subdirectory over FTPS
+        uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0
+        with:
+          server: ftp.diogopaiva.com
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          security: strict
+          local-dir: ${{ runner.temp }}/production-package/
+          server-dir: /public_html/stamps-collection/
+          dangerous-clean-slate: false
+          exclude: |
+            **/config.local.php
+            **/storage/**
+
+      - name: Verify production API and database
+        run: |
+          set -euo pipefail
+          response="$(curl \
+            --fail \
+            --silent \
+            --show-error \
+            --retry 5 \
+            --retry-connrefused \
+            --retry-delay 5 \
+            --max-time 20 \
+            "$PRODUCTION_HEALTH_URL")"
+          jq --exit-status '.data.status == "ok" and .data.database == "connected"' <<< "$response"

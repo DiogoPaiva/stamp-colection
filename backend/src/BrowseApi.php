@@ -129,7 +129,7 @@ function handleBrowseRoute(PDO $pdo, string $method, string $path): bool
                 if ($row[$field] !== null) $row[$field] = (int) $row[$field];
             }
             $imageId = (int) ($row['image_id'] ?? $row['any_image_id'] ?? 0);
-            $row['image_url'] = $imageId > 0 ? '/api/v1/images/' . $imageId : null;
+            $row['image_url'] = $imageId > 0 ? appUrl('/api/v1/images/' . $imageId) : null;
             unset($row['image_id'], $row['any_image_id']);
         }
         unset($row);

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Icon from '../ui/Icon';
 import LoadingSpinner from '../ui/LoadingSpinner';
+import { appPath } from '../../utils/appPath';
 import type { ApiConnectionState } from '../../types/app';
 import type { Country } from '../../types/catalogue';
 
@@ -75,7 +76,7 @@ export default function CountryTree({ countries, selectedKey, selectedYear, expa
     const countryExpanded = isGroupOpen && expanded.has(country.key);
     return <div className="tree-country" key={country.key}>
       <button className={`tree-country-row ${selectedKey === country.key && selectedYear === null ? 'selected' : ''}`} onClick={() => toggleCountry(country)} aria-expanded={countryExpanded} tabIndex={isVisible ? 0 : -1}>
-        <span className={`tree-chevron ${countryExpanded ? 'expanded' : ''}`}><Icon name="chevron" /></span>{flagAssets[country.key] ? <img className="country-flag" src={`/flags/${flagAssets[country.key]}.svg`} alt="" aria-hidden="true" /> : <span className="country-flag-fallback" aria-hidden="true">{country.flag}</span>}<span className="tree-country-name" title={country.name}>{country.name}</span><span className="tree-count"><b>{country.owned_count.toLocaleString('pt-PT')}</b><i>/</i><em>{country.stamp_count.toLocaleString('pt-PT')}</em></span>
+        <span className={`tree-chevron ${countryExpanded ? 'expanded' : ''}`}><Icon name="chevron" /></span>{flagAssets[country.key] ? <img className="country-flag" src={appPath(`/flags/${flagAssets[country.key]}.svg`)} alt="" aria-hidden="true" /> : <span className="country-flag-fallback" aria-hidden="true">{country.flag}</span>}<span className="tree-country-name" title={country.name}>{country.name}</span><span className="tree-count"><b>{country.owned_count.toLocaleString('pt-PT')}</b><i>/</i><em>{country.stamp_count.toLocaleString('pt-PT')}</em></span>
       </button>
       <div className={`tree-years-transition ${countryExpanded ? 'is-open' : ''}`} aria-hidden={!countryExpanded}>
         <div className="tree-years">{country.years.map((year) => <button key={year.year ?? 'unknown'} className={`tree-year-row ${selectedKey === country.key && selectedYear === year.year ? 'selected' : ''}`} onClick={() => selectYear(country, year.year)} tabIndex={countryExpanded ? 0 : -1}><span className="tree-year-branch" /><span>{year.year ?? 'Ano desconhecido'}</span><span className="tree-count"><b>{year.owned_count.toLocaleString('pt-PT')}</b><i>/</i><em>{year.stamp_count.toLocaleString('pt-PT')}</em></span></button>)}</div>
