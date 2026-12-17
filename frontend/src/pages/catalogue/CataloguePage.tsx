@@ -9,6 +9,7 @@ import StampLightbox from '../../components/catalogue/StampLightbox';
 import StampEditModal from '../../components/catalogue/StampEditModal';
 import { getCatalogueStamp, getCatalogueStamps, type EditableStamp } from '../../services/catalogueService';
 import { titlePt } from '../../utils/titlePt';
+import { appPath } from '../../utils/appPath';
 import type { ApiConnectionState } from '../../types/app';
 import type { CatalogueStats, Country, Stamp } from '../../types/catalogue';
 
@@ -111,7 +112,7 @@ export default function CataloguePage({ country, year, stats, connection, onMana
       <div className="section-heading browse-heading"><div><p className="eyebrow">ANUIDADES FILATÉLICAS</p><h2>{year ?? 'Selecione um ano'}</h2><p>{country ? `${country.flag} ${country.name} · ${year ? `${total.toLocaleString('pt-PT')} selos` : 'Escolha um ano na árvore'}` : 'Selecione um país e uma anuidade na árvore lateral.'}</p></div>
         <label className="search-box browse-search"><Icon name="search" /><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Pesquisar selos nesta anuidade" aria-label="Pesquisar selos" /></label>
       </div>
-      {connection === 'offline' || error ? <div className="empty-state"><div className="empty-art error-art"><Icon name="empty" /></div><h3>Não foi possível carregar o catálogo</h3><p>{error || 'Confirme que a API PHP e o serviço MariaDB estão ativos.'}</p><code>GET /api/v1/health</code></div>
+      {connection === 'offline' || error ? <div className="empty-state"><div className="empty-art error-art"><Icon name="empty" /></div><h3>Não foi possível carregar o catálogo</h3><p>{error || 'Confirme que a API PHP e o serviço MariaDB estão ativos.'}</p><code>GET {appPath('/api/v1/health')}</code></div>
         : connection === 'loading' && !country ? <LoadingState label="A carregar o catálogo…" />
           : year === null ? <div className="empty-state"><div className="empty-art"><Icon name="empty" /></div><h3>Escolha uma anuidade</h3><p>Expanda um território na árvore à esquerda e selecione o ano das emissões.</p></div>
             : isLoading ? <LoadingState label="A carregar selos…" />

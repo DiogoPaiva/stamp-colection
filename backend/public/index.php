@@ -1,11 +1,27 @@
 <?php
 declare(strict_types=1);
 
+$basePath = $_SERVER['APP_BASE_PATH'] ?? '';
+if ($basePath === '') {
+    $environmentBasePath = getenv('APP_BASE_PATH');
+    $basePath = is_string($environmentBasePath) ? $environmentBasePath : '';
+}
+$basePath = '/' . trim($basePath, '/');
+if ($basePath === '/') {
+    $basePath = '';
+}
+define('APP_BASE_PATH', $basePath);
+
 require dirname(__DIR__) . '/src/Database.php';
 require dirname(__DIR__) . '/src/CatalogApi.php';
 require dirname(__DIR__) . '/src/BrowseApi.php';
 require dirname(__DIR__) . '/src/CollectionApi.php';
 require dirname(__DIR__) . '/src/ImportApi.php';
+
+function appUrl(string $path): string
+{
+    return APP_BASE_PATH . '/' . ltrim($path, '/');
+}
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -19,6 +35,9 @@ function respond(array $payload, int $status = 200): never
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+if (APP_BASE_PATH !== '' && ($path === APP_BASE_PATH || str_starts_with($path, APP_BASE_PATH . '/'))) {
+    $path = substr($path, strlen(APP_BASE_PATH)) ?: '/';
+}
 
 if (!in_array($method, ['GET', 'POST', 'PUT', 'DELETE'], true)) {
     header('Allow: GET, POST, PUT, DELETE');

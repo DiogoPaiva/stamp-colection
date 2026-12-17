@@ -42,15 +42,19 @@ Os pedidos apresentam indicadores globais e locais de carregamento. As leituras 
 
 ## Base de dados
 
-As migrações ficam em `backend/migrations/` e devem ser aplicadas por ordem numérica. Para uma instalação nova:
+As migrações ficam em `backend/migrations/`. Para uma instalação nova, aplique apenas:
 
 1. Inicie o serviço MariaDB no XAMPP e crie a base de dados `stamps_collection` com `utf8mb4_unicode_ci`.
 2. Importe `001_initial_schema.sql` e depois `002_catalogue_enrichment.sql` através do phpMyAdmin.
 3. Copie `backend/config.local.example.php` para `backend/config.local.php` e configure as credenciais locais.
 
+As migrações `003_localized_titles.sql` e `004_stamp_values.sql` são atualizações destinadas a bases antigas criadas antes de esses campos serem incluídos em `001_initial_schema.sql`. Não as execute numa base nova criada com a versão atual de `001`: as colunas já existem e o MySQL devolverá erro de coluna duplicada. Numa base existente, aplique-as apenas se os campos correspondentes ainda não existirem.
+
 A migração 002 guarda a moeda original, a proveniência idempotente e uma estrutura para futuras cotações por catálogo, condição e edição.
 
-Os selos podem guardar um valor de catálogo e um valor de colecionador, ambos em EUR, com fonte e ano próprios. A migração `004_stamp_values.sql` acrescenta estes campos às bases existentes; instalações novas recebem-nos também no esquema inicial. Os totais da coleção multiplicam o valor conhecido pela quantidade possuída e indicam quantos selos têm cotação. Valores desconhecidos ficam vazios e não são estimados automaticamente como uma fração do catálogo.
+Os selos podem guardar um valor de catálogo e um valor de colecionador, ambos em EUR, com fonte e ano próprios. A migração `004_stamp_values.sql` acrescenta estes campos às bases antigas; instalações novas recebem-nos em `001_initial_schema.sql`. Os totais da coleção multiplicam o valor conhecido pela quantidade possuída e indicam quantos selos têm cotação. Valores desconhecidos ficam vazios e não são estimados automaticamente como uma fração do catálogo.
+
+As migrações SQL tratam do **esquema**, não copiam os registos da base local. Para publicar o catálogo/coleção existentes, é preciso exportar e importar também os dados da BD e transferir separadamente os ficheiros referenciados em `storage_path`. Consulte o [guia de produção](docs/deploy-producao.md) para evitar importar um dump completo por cima de tabelas já criadas.
 
 ## Capturar e importar o catálogo aberto
 
@@ -82,6 +86,10 @@ O comando inicia o servidor PHP local e o frontend Vite no endereço fixo `http:
 O frontend encaminha `/api` para a API local. `GET /api/v1/health` confirma a ligação à base de dados. Os problemas de comunicação e operações concluídas são apresentados pelo sistema global de notificações; a janela de erro permite tentar novamente ao recarregar a página.
 
 Para obter os passos completos de instalação, configuração da base de dados, endereços dos serviços e resolução de problemas, consulte o [guia de execução local](docs/execucao-local.md).
+
+## Publicação em produção
+
+O workflow de deploy para Apache/PHP/MySQL e os pré-requisitos de segurança, FTPS, base de dados e armazenamento estão documentados no [guia de publicação em produção](docs/deploy-producao.md).
 
 ## Paginação da API
 

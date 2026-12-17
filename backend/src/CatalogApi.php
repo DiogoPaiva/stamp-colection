@@ -271,7 +271,7 @@ function fetchCatalogRows(PDO $pdo, string $resource): array
             $row['issue_id'] = (int) $row['issue_id'];
             $row['sequence_no'] = (int) $row['sequence_no'];
             $imageId = (int) ($row['image_id'] ?? $row['any_image_id'] ?? 0);
-            $row['image_url'] = $imageId > 0 ? '/api/v1/images/' . $imageId : null;
+            $row['image_url'] = $imageId > 0 ? appUrl('/api/v1/images/' . $imageId) : null;
             unset($row['image_id'], $row['any_image_id']);
         }
         unset($row);
@@ -471,7 +471,7 @@ function handleCatalogRoute(PDO $pdo, string $method, string $path): bool
             foreach ($rows as &$row) {
                 foreach (['id', 'issue_id', 'sequence_no', 'issue_year', 'quantity_issued', 'owned_quantity'] as $field) if ($row[$field] !== null) $row[$field] = (int) $row[$field];
                 $imageId = (int) ($row['image_id'] ?? $row['any_image_id'] ?? 0);
-                $row['image_url'] = $imageId > 0 ? '/api/v1/images/' . $imageId : null;
+                $row['image_url'] = $imageId > 0 ? appUrl('/api/v1/images/' . $imageId) : null;
                 unset($row['image_id'], $row['any_image_id']);
             }
             unset($row);

@@ -1,0 +1,10 @@
+SetEnv APP_BASE_PATH /stamps-collection
+Options -Indexes
+RewriteEngine On
+
+RewriteRule ^api(?:/.*)?$ backend/public/index.php [QSA,L]
+RewriteRule ^(?:backend/(?!public(?:/|$))|storage(?:/|$)) - [F,NC,L]
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.html [L]

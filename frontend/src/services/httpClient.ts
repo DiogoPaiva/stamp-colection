@@ -1,12 +1,13 @@
 import { notifySystem } from './systemFeedback';
 import { trackApiRequest } from './apiRequestActivity';
+import { appPath } from '../utils/appPath';
 
 export async function requestJson<T>(url: string, init: RequestInit = {}): Promise<T> {
   const finishRequest = trackApiRequest();
   try {
     let response: Response;
     try {
-      response = await fetch(url, init);
+      response = await fetch(appPath(url), init);
     } catch (cause) {
       if (cause instanceof Error && cause.name === 'AbortError') throw cause;
       const message = 'Não foi possível contactar a API PHP local. Confirme que o servidor local está ativo e que a porta 8000 está disponível.';
